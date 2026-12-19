@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item
+        android:id="@+id/subscriptionsFragment"
+        android:icon="@drawable/ic_nav_subscriptions"
+        android:title="@string/nav_subscriptions" />
+
+    <item
+        android:id="@+id/episodesFragment"
+        android:icon="@drawable/ic_nav_episodes"
+        android:title="@string/nav_episodes" />
+
+    <item
+        android:id="@+id/playerFragment"
+        android:icon="@drawable/ic_nav_player"
+        android:title="@string/nav_player" />
+
+    <item
+        android:id="@+id/downloadsFragment"
+        android:icon="@drawable/ic_nav_downloads"
+        android:title="@string/nav_downloads" />
+
+    <item
+        android:id="@+id/statsFragment"
+        android:icon="@drawable/ic_nav_stats"
+        android:title="@string/nav_stats" />
+
+</menu>

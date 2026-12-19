@@ -1,0 +1,13 @@
+plugins {
+    alias(libs.plugins.android.library)
+}
+
+android {
+    namespace 'com.localpodcast.core.model'
+}
+
+apply from: rootProject.file('gradle/android-library.gradle')
+
+dependencies {
+    testImplementation libs.junit
+}

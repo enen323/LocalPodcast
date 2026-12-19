@@ -1,0 +1,50 @@
+// 所有 :core:* 与 :feature:* 库模块共享的 Android 配置。
+// 由各模块在声明 namespace 之后通过 apply from 引入。
+android {
+    compileSdk 37
+    buildToolsVersion '37.0.0'
+
+    // 本工程为纯 Java 工程：不启用 Kotlin 编译，不引入 Kotlin 专用 API。
+    enableKotlin false
+
+    defaultConfig {
+        minSdk 26
+        targetSdk 37
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+
+    buildFeatures {
+        viewBinding true
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            returnDefaultValues = true
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += [
+                    'META-INF/AL2.0',
+                    'META-INF/LGPL2.1',
+                    'META-INF/DEPENDENCIES',
+                    'META-INF/LICENSE',
+                    'META-INF/LICENSE.txt',
+                    'META-INF/NOTICE',
+                    'META-INF/NOTICE.txt'
+            ]
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

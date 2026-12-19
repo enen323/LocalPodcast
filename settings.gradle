@@ -1,0 +1,37 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'LocalPodcast'
+
+// :app —— Application / Hilt 入口 / MainActivity / Navigation 图
+include ':app'
+
+// :core:* —— 与业务无关的基础能力层
+include ':core:common'
+include ':core:model'
+include ':core:database'
+include ':core:network'
+include ':core:parser'
+include ':core:playback'
+include ':core:download'
+
+// :feature:* —— 功能页面层（模块之间不互相依赖，跨页面导航由 :app 协调）
+include ':feature:subscriptions'
+include ':feature:episodes'
+include ':feature:player'
+include ':feature:downloads'
+include ':feature:stats'
+include ':feature:settings'

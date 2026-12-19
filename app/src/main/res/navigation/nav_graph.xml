@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/nav_graph"
+    app:startDestination="@id/subscriptionsFragment">
+
+    <fragment
+        android:id="@+id/subscriptionsFragment"
+        android:name="com.localpodcast.feature.subscriptions.SubscriptionsFragment"
+        android:label="@string/nav_subscriptions" />
+
+    <fragment
+        android:id="@+id/episodesFragment"
+        android:name="com.localpodcast.feature.episodes.EpisodesFragment"
+        android:label="@string/nav_episodes" />
+
+    <fragment
+        android:id="@+id/playerFragment"
+        android:name="com.localpodcast.feature.player.PlayerFragment"
+        android:label="@string/nav_player" />
+
+    <fragment
+        android:id="@+id/downloadsFragment"
+        android:name="com.localpodcast.feature.downloads.DownloadsFragment"
+        android:label="@string/nav_downloads" />
+
+    <fragment
+        android:id="@+id/statsFragment"
+        android:name="com.localpodcast.feature.stats.StatsFragment"
+        android:label="@string/nav_stats" />
+
+    <fragment
+        android:id="@+id/settingsFragment"
+        android:name="com.localpodcast.feature.settings.SettingsFragment"
+        android:label="@string/nav_settings" />
+
+</navigation>

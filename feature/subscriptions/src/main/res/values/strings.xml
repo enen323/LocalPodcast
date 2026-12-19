@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_subscriptions_title">订阅</string>
+    <string name="feature_subscriptions_message">订阅列表、添加订阅、OPML 导入导出与刷新将在 M2 实现。</string>
+</resources>

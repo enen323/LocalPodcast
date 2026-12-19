@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_settings_title">设置</string>
+    <string name="feature_settings_message">默认倍速、下载配额、刷新间隔与自动清理策略将在 M6/M7 实现。</string>
+</resources>
