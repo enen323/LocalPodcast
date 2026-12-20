@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -13,6 +14,7 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import com.localpodcast.core.model.Chapter;
 import com.localpodcast.core.model.Episode;
 import com.localpodcast.core.model.Feed;
+import com.localpodcast.core.model.LocalMediaCheck;
 import com.localpodcast.core.model.MediaKind;
 import com.localpodcast.core.model.PlaybackEnhancements;
 import com.localpodcast.core.model.PlaybackError;
@@ -65,6 +67,7 @@ public class PlaybackControllerTest {
         episodeRepository = mock(EpisodeRepository.class);
         feedRepository = mock(FeedRepository.class);
         when(feedRepository.findPlaybackPreferences(1L)).thenReturn(PlaybackPreferences.followGlobal());
+        when(episodeRepository.checkLocalMedia(anyLong())).thenReturn(LocalMediaCheck.none());
         controller = new PlaybackController(queueRepository, progressRepository, settingsRepository,
                 episodeRepository, feedRepository, clock, Runnable::run, Runnable::run,
                 scheduler, this::fetch);
@@ -95,6 +98,8 @@ public class PlaybackControllerTest {
     public void downloadedFileIsPreferredOverNetworkStream() {
         registerEpisode(1L, "https://example.com/a.mp3", "audio/mpeg");
         when(episodeRepository.findLocalFilePath(1L)).thenReturn("/data/local/a.mp3");
+        when(episodeRepository.checkLocalMedia(1L))
+                .thenReturn(LocalMediaCheck.available("/data/local/a.mp3"));
 
         controller.playNow(1L);
 

@@ -8,6 +8,7 @@ import com.localpodcast.core.common.time.Clock;
 import com.localpodcast.core.model.Chapter;
 import com.localpodcast.core.model.Episode;
 import com.localpodcast.core.model.Feed;
+import com.localpodcast.core.model.LocalMediaCheck;
 import com.localpodcast.core.model.MediaSourceType;
 import com.localpodcast.core.model.PlaybackEnhancements;
 import com.localpodcast.core.model.PlaybackError;
@@ -422,7 +423,11 @@ public final class PlaybackController {
                 return;
             }
             PlaybackProgress progress = progressRepository.findProgress(episodeId);
-            String localPath = episodeRepository.findLocalFilePath(episodeId);
+            // 校验本地文件是否仍然存在；缺失时下载状态会被修正，这里拿到可读原因。
+            LocalMediaCheck checkedMedia = episodeRepository.checkLocalMedia(episodeId);
+            final LocalMediaCheck localMedia = checkedMedia == null
+                    ? LocalMediaCheck.none() : checkedMedia;
+            String localPath = localMedia.isAvailable() ? localMedia.getLocalPath() : null;
             MediaSourceType sourceType = MediaSourceResolver.resolve(episode, localPath);
             String uri = MediaSourceResolver.resolveUri(episode, sourceType, localPath);
             String mimeType = MediaSourceResolver.resolveMimeType(episode, sourceType);
@@ -442,7 +447,7 @@ public final class PlaybackController {
                 if (token != playToken) {
                     return;
                 }
-                applyPlayback(episode, playlist, startIndex, sourceType, resumeMs, settings,
+                applyPlayback(episode, playlist, startIndex, sourceType, localMedia, resumeMs, settings,
                         feedTitle, feedImage, autoPlay);
                 if (!autoPlay) {
                     userPaused = true;
@@ -458,7 +463,7 @@ public final class PlaybackController {
      * @param autoPlay 是否立即开始播放；恢复上次会话时为 false，等待用户操作
      */
     private void applyPlayback(Episode episode, List<PlaybackMediaItem> playlist, int startIndex,
-                               MediaSourceType sourceType, long resumeMs,
+                               MediaSourceType sourceType, LocalMediaCheck localMedia, long resumeMs,
                                EffectivePlaybackSettings settings,
                                String feedTitle, String feedImage, boolean autoPlay) {
         if (sourceType == MediaSourceType.VIDEO_UNSUPPORTED) {
@@ -470,8 +475,10 @@ public final class PlaybackController {
         String uri = startIndex >= 0 && startIndex < playlist.size()
                 ? playlist.get(startIndex).getUri() : null;
         if (sourceType == MediaSourceType.UNPLAYABLE || uri == null) {
-            currentError = new PlaybackError(PlaybackError.Kind.UNKNOWN,
-                    "该剧集没有可播放的音频", false);
+            // 本地文件缺失时给出可读原因，便于界面提示重新下载。
+            String reason = localMedia != null && localMedia.isMissing()
+                    ? localMedia.getReason() : "该剧集没有可播放的音频";
+            currentError = new PlaybackError(PlaybackError.Kind.UNKNOWN, reason, false);
             publishState();
             return;
         }

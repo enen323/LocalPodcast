@@ -20,6 +20,7 @@ import com.localpodcast.core.model.Episode;
 import com.localpodcast.core.model.EpisodeFilter;
 import com.localpodcast.core.model.EpisodeItem;
 import com.localpodcast.core.model.EpisodeQuery;
+import com.localpodcast.core.model.LocalMediaCheck;
 import com.localpodcast.core.model.PlaybackProgress;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 
@@ -151,14 +152,37 @@ public final class EpisodeRepositoryImpl implements EpisodeRepository {
 
     @Override
     public String findLocalFilePath(long episodeId) {
+        LocalMediaCheck check = checkLocalMedia(episodeId);
+        return check.isAvailable() ? check.getLocalPath() : null;
+    }
+
+    @Override
+    public LocalMediaCheck checkLocalMedia(long episodeId) {
         DownloadTaskEntity task = database.downloadTaskDao().findByEpisode(episodeId);
-        if (task == null || task.state != DownloadState.COMPLETED) {
-            return null;
+        if (task == null) {
+            return LocalMediaCheck.none();
+        }
+        if (task.state != DownloadState.COMPLETED) {
+            return LocalMediaCheck.pending();
         }
         if (task.localPath == null || task.localPath.trim().isEmpty()) {
-            return null;
+            markLocalFileMissing(task, "下载记录缺少文件路径");
+            return LocalMediaCheck.missing("下载记录缺少文件路径，请重新下载");
         }
-        return fileExists(task.localPath) ? task.localPath : null;
+        if (fileExists(task.localPath)) {
+            return LocalMediaCheck.available(task.localPath);
+        }
+        // 下载记录为已完成但文件缺失：修正状态并记录原因，界面据此提示重新下载。
+        markLocalFileMissing(task, "本地文件缺失：" + task.localPath);
+        return LocalMediaCheck.missing("本地文件缺失，请重新下载");
+    }
+
+    /** 把"已完成但文件缺失"的下载任务修正为失败并记录原因。 */
+    private void markLocalFileMissing(DownloadTaskEntity task, String reason) {
+        task.state = DownloadState.FAILED;
+        task.errorMessage = reason;
+        task.updatedAt = clock.nowMillis();
+        writeQueue.submit(() -> database.downloadTaskDao().upsert(task));
     }
 
     @Override

@@ -6,6 +6,7 @@ import com.localpodcast.core.model.DownloadState;
 import com.localpodcast.core.model.Episode;
 import com.localpodcast.core.model.EpisodeItem;
 import com.localpodcast.core.model.EpisodeQuery;
+import com.localpodcast.core.model.LocalMediaCheck;
 import com.localpodcast.core.model.PlaybackProgress;
 
 import java.util.List;
@@ -65,4 +66,21 @@ public interface EpisodeRepository {
      * 用于播放时优先使用本地文件。
      */
     String findLocalFilePath(long episodeId);
+
+    /**
+     * 校验剧集的本地文件是否仍然存在。
+     *
+     * <p>下载记录为已完成但文件缺失时，会把下载状态修正为失败并记录原因，
+     * 避免数据库与文件系统长期不一致。
+     *
+     * <p>默认实现按“本地文件路径是否存在”给出结论；需要顺带修正下载状态的实现
+     * 应当覆盖本方法。
+     *
+     * @param episodeId 剧集 id
+     * @return 本地媒体可用性校验结果
+     */
+    default LocalMediaCheck checkLocalMedia(long episodeId) {
+        String path = findLocalFilePath(episodeId);
+        return path == null ? LocalMediaCheck.none() : LocalMediaCheck.available(path);
+    }
 }

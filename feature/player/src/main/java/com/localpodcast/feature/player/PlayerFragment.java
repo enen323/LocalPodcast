@@ -89,9 +89,8 @@ public class PlayerFragment extends Fragment {
         viewModel.getState().observe(getViewLifecycleOwner(), this::render);
         viewModel.getChapters().observe(getViewLifecycleOwner(), this::renderChapters);
         viewModel.getGlobalEnhancements().observe(getViewLifecycleOwner(), this::renderGlobal);
-        viewModel.getFeedPreferences().observe(getViewLifecycleOwner(), preferences -> {
-            viewModel.reloadFeedPreferences();
-        });
+        // 订阅偏好由 ViewModel 在当前订阅变化时自行读取，这里不再反向触发刷新，
+        // 避免观察者与刷新之间形成回环。
         viewModel.getMessages().observe(getViewLifecycleOwner(), event -> {
             String message = event == null ? null : event.consume();
             if (message != null && binding != null) {

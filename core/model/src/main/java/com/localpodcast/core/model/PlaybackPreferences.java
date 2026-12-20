@@ -1,5 +1,7 @@
 package com.localpodcast.core.model;
 
+import java.util.Objects;
+
 /**
  * 每订阅播放偏好覆盖（不可变）。
  *
@@ -56,5 +58,27 @@ public final class PlaybackPreferences {
     public boolean hasOverride() {
         return playbackSpeedOverride != null || skipIntroMs != null || skipOutroMs != null
                 || skipSilenceOverride != null || volumeBoostDbOverride != null;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (this == other) {
+            return true;
+        }
+        if (!(other instanceof PlaybackPreferences)) {
+            return false;
+        }
+        PlaybackPreferences that = (PlaybackPreferences) other;
+        return Objects.equals(playbackSpeedOverride, that.playbackSpeedOverride)
+                && Objects.equals(skipIntroMs, that.skipIntroMs)
+                && Objects.equals(skipOutroMs, that.skipOutroMs)
+                && Objects.equals(skipSilenceOverride, that.skipSilenceOverride)
+                && Objects.equals(volumeBoostDbOverride, that.volumeBoostDbOverride);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(playbackSpeedOverride, skipIntroMs, skipOutroMs,
+                skipSilenceOverride, volumeBoostDbOverride);
     }
 }

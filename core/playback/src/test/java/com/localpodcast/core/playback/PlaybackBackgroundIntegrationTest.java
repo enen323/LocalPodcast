@@ -3,6 +3,7 @@ package com.localpodcast.core.playback;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -12,6 +13,7 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 
 import com.localpodcast.core.model.Episode;
 import com.localpodcast.core.model.Feed;
+import com.localpodcast.core.model.LocalMediaCheck;
 import com.localpodcast.core.model.MediaKind;
 import com.localpodcast.core.model.PlaybackMediaItem;
 import com.localpodcast.core.model.PlaybackPreferences;
@@ -59,6 +61,7 @@ public class PlaybackBackgroundIntegrationTest {
         episodeRepository = mock(EpisodeRepository.class);
         feedRepository = mock(FeedRepository.class);
         when(feedRepository.findPlaybackPreferences(1L)).thenReturn(PlaybackPreferences.followGlobal());
+        when(episodeRepository.checkLocalMedia(anyLong())).thenReturn(LocalMediaCheck.none());
         controller = new PlaybackController(queueRepository, progressRepository, settingsRepository,
                 episodeRepository, feedRepository, new PlaybackFakes.FakeClock(1_000L),
                 Runnable::run, Runnable::run, new PlaybackFakes.FakeScheduler(), url -> null,

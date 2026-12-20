@@ -2,6 +2,7 @@ package com.localpodcast.core.playback;
 
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
 
 import androidx.annotation.Nullable;
@@ -38,6 +39,14 @@ public class PlaybackService extends MediaSessionService {
     /** 点击通知后回到播放器的 Intent 标记。 */
     public static final String EXTRA_OPEN_PLAYER = "com.localpodcast.extra.OPEN_PLAYER";
 
+    /**
+     * 停止播放后的通知模式：不保留通知，服务随之退出前台。
+     *
+     * <p>暂停时播放器并非空闲，通知仍然保留且可以划掉。
+     */
+    public static final int IDLE_NOTIFICATION_MODE =
+            MediaSessionService.SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER;
+
     @Inject
     PlaybackController controller;
 
@@ -48,6 +57,7 @@ public class PlaybackService extends MediaSessionService {
     private MediaSession mediaSession;
     private HttpBitmapLoader bitmapLoader;
     private BecomingNoisyReceiver noisyReceiver;
+    private PlaybackTaskRemoval taskRemoval;
 
     @OptIn(markerClass = UnstableApi.class)
     @Override
@@ -56,7 +66,18 @@ public class PlaybackService extends MediaSessionService {
         bitmapLoader = new HttpBitmapLoader(okHttpClient);
         setMediaNotificationProvider(new PlaybackNotificationProvider(this, bitmapLoader));
         // 停止或清空播放后移除通知并退出前台；暂停时保留可划除的通知。
-        setShowNotificationForIdlePlayer(SHOW_NOTIFICATION_FOR_IDLE_PLAYER_NEVER);
+        setShowNotificationForIdlePlayer(IDLE_NOTIFICATION_MODE);
+        taskRemoval = new PlaybackTaskRemoval(controller, new PlaybackTaskRemoval.Notifier() {
+            @Override
+            public void cancelNotification() {
+                PlaybackService.cancelNotification(PlaybackService.this);
+            }
+
+            @Override
+            public void stopForeground() {
+                PlaybackService.this.stopForeground(STOP_FOREGROUND_REMOVE);
+            }
+        });
         gateway = new ExoPlayerGateway(this, okHttpClient);
         controller.attachPlayer(gateway);
         mediaSession = new MediaSession.Builder(this, gateway.getPlayer())
@@ -76,16 +97,27 @@ public class PlaybackService extends MediaSessionService {
     @Override
     public void onTaskRemoved(@Nullable Intent rootIntent) {
         // 划掉任务：立即保存进度并停止播放，退出前台并移除通知。
-        controller.flushProgress();
-        controller.stopPlayback();
-        stopForeground(STOP_FOREGROUND_REMOVE);
-        NotificationManager notificationManager =
-                (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (notificationManager != null) {
-            notificationManager.cancel(PlaybackNotificationProvider.NOTIFICATION_ID);
+        if (taskRemoval != null) {
+            taskRemoval.handle();
         }
         stopSelf();
         super.onTaskRemoved(rootIntent);
+    }
+
+    /**
+     * 移除常驻媒体通知。
+     *
+     * @param context 上下文
+     */
+    public static void cancelNotification(Context context) {
+        if (context == null) {
+            return;
+        }
+        NotificationManager notificationManager =
+                (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (notificationManager != null) {
+            notificationManager.cancel(PlaybackNotificationProvider.NOTIFICATION_ID);
+        }
     }
 
     @Override
@@ -117,14 +149,26 @@ public class PlaybackService extends MediaSessionService {
      * 因此通知内容不会过期。
      */
     private PendingIntent buildSessionActivity() {
-        Intent intent = getPackageManager().getLaunchIntentForPackage(getPackageName());
+        Intent intent = buildSessionActivityIntent(this);
+        return PendingIntent.getActivity(this, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    /**
+     * 构建"回到播放器"的 Intent：启动应用并带上打开播放器的标记。
+     *
+     * @param context 上下文
+     * @return 启动 Intent
+     */
+    public static Intent buildSessionActivityIntent(Context context) {
+        Intent intent = context.getPackageManager()
+                .getLaunchIntentForPackage(context.getPackageName());
         if (intent == null) {
-            intent = new Intent(getPackageName());
+            intent = new Intent(context.getPackageName());
         }
         intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         intent.putExtra(EXTRA_OPEN_PLAYER, true);
-        return PendingIntent.getActivity(this, 0, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return intent;
     }
 
 }

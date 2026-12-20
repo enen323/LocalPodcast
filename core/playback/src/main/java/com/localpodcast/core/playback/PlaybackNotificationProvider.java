@@ -3,6 +3,7 @@ package com.localpodcast.core.playback;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.net.Uri;
@@ -67,8 +68,15 @@ public final class PlaybackNotificationProvider implements MediaNotification.Pro
             ImmutableList<CommandButton> mediaButtonPreferences,
             MediaNotification.ActionFactory actionFactory,
             Callback onNotificationChangedCallback) {
-        ensureChannel();
-        MediaNotification notification = buildNotification(mediaSession, actionFactory, null);
+        ensureNotificationChannel();
+        PendingIntent deleteIntent = actionFactory == null
+                ? null : actionFactory.createNotificationDismissalIntent(mediaSession);
+        MediaNotification notification = buildNotification(
+                NotificationContent.from(mediaSession.getPlayer()),
+                mediaSession,
+                mediaSession.getSessionActivity(),
+                deleteIntent,
+                actionFactory);
         loadArtwork(mediaSession, actionFactory, onNotificationChangedCallback);
         return notification;
     }
@@ -87,16 +95,26 @@ public final class PlaybackNotificationProvider implements MediaNotification.Pro
                         : context.getString(R.string.playback_notification_channel_name));
     }
 
-    /** 构建通知。 */
-    private MediaNotification buildNotification(MediaSession mediaSession,
-                                               MediaNotification.ActionFactory actionFactory,
-                                               Bitmap artwork) {
-        if (context == null || mediaSession == null) {
+    /**
+     * 构建通知。
+     *
+     * <p>与 {@link MediaSession} 解耦，便于单元测试直接验证通知内容、操作按钮与进度；
+     * 没有会话时不使用 MediaStyle，其余内容照常构建。
+     *
+     * @param content       通知内容快照
+     * @param mediaSession  媒体会话；为 null 时不接入系统媒体控件
+     * @param contentIntent 点击通知时触发的 Intent（回到播放器页）
+     * @param deleteIntent  通知被划掉时触发的 Intent
+     * @param actionFactory 操作按钮工厂；为 null 时不添加操作按钮
+     */
+    public MediaNotification buildNotification(NotificationContent content,
+                                               MediaSession mediaSession,
+                                               PendingIntent contentIntent,
+                                               PendingIntent deleteIntent,
+                                               MediaNotification.ActionFactory actionFactory) {
+        if (context == null) {
             return new MediaNotification(NOTIFICATION_ID, new Notification());
         }
-        Player player = mediaSession.getPlayer();
-        NotificationContent content = NotificationContent.from(player);
-
         String title = content.title == null
                 ? context.getString(R.string.playback_notification_unknown_title)
                 : content.title;
@@ -110,14 +128,13 @@ public final class PlaybackNotificationProvider implements MediaNotification.Pro
                 .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
                 .setOnlyAlertOnce(true)
                 .setShowWhen(false)
-                .setOngoing(content.playing)
-                .setDeleteIntent(actionFactory.createNotificationDismissalIntent(mediaSession));
+                .setOngoing(content.playing);
 
-        if (mediaSession.getSessionActivity() != null) {
-            builder.setContentIntent(mediaSession.getSessionActivity());
+        if (contentIntent != null) {
+            builder.setContentIntent(contentIntent);
         }
-        if (artwork != null) {
-            builder.setLargeIcon(artwork);
+        if (deleteIntent != null) {
+            builder.setDeleteIntent(deleteIntent);
         }
 
         // 进度条：位置与总时长取自播放器。
@@ -127,16 +144,18 @@ public final class PlaybackNotificationProvider implements MediaNotification.Pro
         }
 
         List<Integer> compact = buildActions(builder, mediaSession, actionFactory, content);
-        MediaStyleNotificationHelper.MediaStyle mediaStyle =
-                new MediaStyleNotificationHelper.MediaStyle(mediaSession);
-        if (!compact.isEmpty()) {
-            int[] indices = new int[compact.size()];
-            for (int i = 0; i < indices.length; i++) {
-                indices[i] = compact.get(i);
+        if (mediaSession != null) {
+            MediaStyleNotificationHelper.MediaStyle mediaStyle =
+                    new MediaStyleNotificationHelper.MediaStyle(mediaSession);
+            if (!compact.isEmpty()) {
+                int[] indices = new int[compact.size()];
+                for (int i = 0; i < indices.length; i++) {
+                    indices[i] = compact.get(i);
+                }
+                mediaStyle.setShowActionsInCompactView(indices);
             }
-            mediaStyle.setShowActionsInCompactView(indices);
+            builder.setStyle(mediaStyle);
         }
-        builder.setStyle(mediaStyle);
         return new MediaNotification(NOTIFICATION_ID, builder.build());
     }
 
@@ -150,16 +169,21 @@ public final class PlaybackNotificationProvider implements MediaNotification.Pro
                                        MediaNotification.ActionFactory actionFactory,
                                        NotificationContent content) {
         List<Integer> compact = new ArrayList<>();
+        if (actionFactory == null) {
+            return compact;
+        }
         int index = 0;
         if (content.canPrevious) {
-            builder.addAction(actionFactory.createMediaAction(mediaSession,
+            builder.addAction(actionFactory.createMediaAction(
+                    mediaSession,
                     IconCompat.createWithResource(context, R.drawable.ic_media_previous),
                     context.getString(R.string.playback_notification_previous),
                     Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM));
             compact.add(index++);
         }
         if (content.canPlayPause) {
-            builder.addAction(actionFactory.createMediaAction(mediaSession,
+            builder.addAction(actionFactory.createMediaAction(
+                    mediaSession,
                     IconCompat.createWithResource(context,
                             content.playing
                                     ? R.drawable.ic_media_pause : R.drawable.ic_media_play),
@@ -170,7 +194,8 @@ public final class PlaybackNotificationProvider implements MediaNotification.Pro
             compact.add(index++);
         }
         if (content.canNext) {
-            builder.addAction(actionFactory.createMediaAction(mediaSession,
+            builder.addAction(actionFactory.createMediaAction(
+                    mediaSession,
                     IconCompat.createWithResource(context, R.drawable.ic_media_next),
                     context.getString(R.string.playback_notification_next),
                     Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM));
@@ -194,11 +219,14 @@ public final class PlaybackNotificationProvider implements MediaNotification.Pro
         if (future == null) {
             return;
         }
+        PendingIntent deleteIntent = actionFactory == null
+                ? null : actionFactory.createNotificationDismissalIntent(mediaSession);
         if (future.isDone()) {
             try {
                 Bitmap bitmap = Futures.getDone(future);
-                onNotificationChangedCallback.onNotificationChanged(
-                        buildNotification(mediaSession, actionFactory, bitmap));
+                onNotificationChangedCallback.onNotificationChanged(buildNotification(
+                        content, mediaSession, mediaSession.getSessionActivity(),
+                        deleteIntent, actionFactory));
             } catch (Exception ignored) {
                 // 封面加载失败时保持无封面通知。
             }
@@ -208,7 +236,8 @@ public final class PlaybackNotificationProvider implements MediaNotification.Pro
             @Override
             public void onSuccess(Bitmap bitmap) {
                 mainHandler.post(() -> onNotificationChangedCallback.onNotificationChanged(
-                        buildNotification(mediaSession, actionFactory, bitmap)));
+                        buildNotification(content, mediaSession, mediaSession.getSessionActivity(),
+                                deleteIntent, actionFactory)));
             }
 
             @Override
@@ -218,8 +247,12 @@ public final class PlaybackNotificationProvider implements MediaNotification.Pro
         }, MoreExecutors.directExecutor());
     }
 
-    /** 创建通知渠道（Android 8.0 及以上必须）。 */
-    private void ensureChannel() {
+    /**
+     * 创建通知渠道（Android 8.0 及以上必须）。
+     *
+     * <p>渠道只创建一次，重复调用不会重建。
+     */
+    public void ensureNotificationChannel() {
         if (notificationManager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return;
         }

@@ -206,6 +206,7 @@ public class PlayerViewModel extends ViewModel {
         state.addSource(controller.getState(), value -> {
             playbackState = value == null ? PlaybackState.empty() : value;
             syncEpisode(playbackState.getEpisodeId());
+            syncFeedPreferences();
             publishState();
         });
         state.addSource(controller.getChapters(), value -> {
@@ -251,21 +252,39 @@ public class PlayerViewModel extends ViewModel {
                 globalEnhancements.postValue(settingsRepository.getEnhancements()));
     }
 
-    /** 读取当前订阅的播放偏好覆盖。 */
+    /**
+     * 读取当前订阅的播放偏好覆盖。
+     *
+     * <p>订阅未变化时不会重复读取，避免界面观察与刷新之间形成回环。
+     */
     public void reloadFeedPreferences() {
+        syncFeedPreferences();
+    }
+
+    /**
+     * 当前订阅变化时重新读取播放偏好覆盖。
+     *
+     * <p>只在订阅 id 变化时读取一次；没有当前订阅时发布“跟随全局”。
+     * 重复调用不会产生新的发布，因此界面可以安全地反复触发刷新。
+     */
+    private void syncFeedPreferences() {
         long feedId = controller.getCurrentFeedId();
-        if (feedId <= 0L) {
-            feedPreferences.setValue(PlaybackPreferences.followGlobal());
-            return;
-        }
         if (feedId == loadedFeedId) {
             return;
         }
         loadedFeedId = feedId;
+        if (feedId <= 0L) {
+            feedPreferences.setValue(PlaybackPreferences.followGlobal());
+            return;
+        }
         taskRunner.execute(() -> {
             PlaybackPreferences preferences = feedRepository.findPlaybackPreferences(feedId);
-            feedPreferences.postValue(preferences == null
-                    ? PlaybackPreferences.followGlobal() : preferences);
+            PlaybackPreferences target = preferences == null
+                    ? PlaybackPreferences.followGlobal() : preferences;
+            if (target.equals(feedPreferences.getValue())) {
+                return;
+            }
+            feedPreferences.postValue(target);
         });
     }
 
