@@ -13,8 +13,15 @@ import com.localpodcast.core.model.SleepTimerOption;
 import com.localpodcast.core.model.repository.PlaybackProgressRepository;
 import com.localpodcast.core.model.repository.PlaybackQueueRepository;
 import com.localpodcast.core.model.repository.PlaybackSettingsRepository;
+import com.localpodcast.core.model.repository.StatsRepository;
+import com.localpodcast.core.model.FeedListeningStat;
+import com.localpodcast.core.model.ListeningSession;
+import com.localpodcast.core.model.PlaybackHistoryItem;
+import com.localpodcast.core.model.StatsSummary;
+import com.localpodcast.core.model.UnplayedEpisode;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -274,6 +281,104 @@ public final class PlaybackFakes {
         @Override
         public void setSleepTimerOption(SleepTimerOption option) {
             sleepTimerOption = option == null ? SleepTimerOption.OFF : option;
+        }
+    }
+
+    /** 内存统计仓库：记录落库的收听会话。 */
+    public static final class FakeStatsRepository implements StatsRepository {
+
+        /** 一次落库调用。 */
+        public static final class Record {
+            public final ListeningSession session;
+            public final long feedId;
+            public final String feedTitle;
+            public final Map<Long, Long> daily;
+
+            Record(ListeningSession session, long feedId, String feedTitle, Map<Long, Long> daily) {
+                this.session = session;
+                this.feedId = feedId;
+                this.feedTitle = feedTitle;
+                this.daily = daily == null ? Collections.emptyMap() : daily;
+            }
+        }
+
+        public final List<Record> records = new ArrayList<>();
+
+        @Override
+        public void recordSession(ListeningSession session, long feedId, String feedTitle,
+                                  Map<Long, Long> dailyListenedMs) {
+            records.add(new Record(session, feedId, feedTitle, dailyListenedMs));
+        }
+
+        @Override
+        public LiveData<StatsSummary> observeSummary() {
+            return new MutableLiveData<>(StatsSummary.empty());
+        }
+
+        @Override
+        public LiveData<List<FeedListeningStat>> observeFeedRanking() {
+            return new MutableLiveData<>(Collections.emptyList());
+        }
+
+        @Override
+        public LiveData<List<UnplayedEpisode>> observeUnplayedEpisodes() {
+            return new MutableLiveData<>(Collections.emptyList());
+        }
+
+        @Override
+        public LiveData<List<PlaybackHistoryItem>> observeHistory() {
+            return new MutableLiveData<>(Collections.emptyList());
+        }
+
+        @Override
+        public StatsSummary findSummary() {
+            return StatsSummary.empty();
+        }
+
+        @Override
+        public void clearHistory() {
+            records.clear();
+        }
+
+        @Override
+        public void refreshWindow() {
+            // 测试替身无需处理
+        }
+
+        /** 不同会话（剧集 + 开始时间）的数量：周期落库不会产生新会话。 */
+        public int sessionCount() {
+            java.util.Set<String> keys = new java.util.LinkedHashSet<>();
+            for (Record record : records) {
+                keys.add(record.session.episodeId + "@" + record.session.startedAt);
+            }
+            return keys.size();
+        }
+
+        /** 落库的总收听时长（按本地日增量求和）。 */
+        public long dailyTotal() {
+            long total = 0L;
+            for (Record record : records) {
+                for (Long value : record.daily.values()) {
+                    total += value;
+                }
+            }
+            return total;
+        }
+
+        /** 某剧集最后一次落库的累计收听时长。 */
+        public long listenedFor(long episodeId) {
+            long max = 0L;
+            for (Record record : records) {
+                if (record.session.episodeId == episodeId) {
+                    max = Math.max(max, record.session.listenedMs);
+                }
+            }
+            return max;
+        }
+
+        /** 最后一次落库的会话。 */
+        public Record lastRecord() {
+            return records.isEmpty() ? null : records.get(records.size() - 1);
         }
     }
 

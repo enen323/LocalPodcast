@@ -53,4 +53,6 @@
     <string name="feature_episodes_download_cancel">取消下载</string>
     <string name="feature_episodes_download_retry">重试</string>
     <string name="feature_episodes_download_delete">删除下载</string>
+    <string name="feature_episodes_reset_progress">重置进度</string>
+    <string name="feature_episodes_reset_progress_done">已重置进度，剧集重新计入未听</string>
 </resources>

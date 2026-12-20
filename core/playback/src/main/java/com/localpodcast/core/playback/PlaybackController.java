@@ -5,6 +5,8 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.localpodcast.core.common.concurrent.TaskRunner;
 import com.localpodcast.core.common.time.Clock;
+import com.localpodcast.core.common.time.LocalTimeProvider;
+import com.localpodcast.core.common.time.SystemLocalTimeProvider;
 import com.localpodcast.core.model.Chapter;
 import com.localpodcast.core.model.Episode;
 import com.localpodcast.core.model.Feed;
@@ -26,6 +28,7 @@ import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.PlaybackProgressRepository;
 import com.localpodcast.core.model.repository.PlaybackQueueRepository;
 import com.localpodcast.core.model.repository.PlaybackSettingsRepository;
+import com.localpodcast.core.model.repository.StatsRepository;
 import com.localpodcast.core.parser.chapters.ChaptersParser;
 import com.localpodcast.core.parser.subtitle.SubtitleFormat;
 import com.localpodcast.core.parser.subtitle.SubtitleParser;
@@ -63,6 +66,7 @@ public final class PlaybackController {
     private final PlaybackServiceStarter serviceStarter;
 
     private final ProgressSaver progressSaver;
+    private final ListeningSessionTracker sessionTracker;
     private final SleepTimerController sleepTimer;
     private final AudioFocusController audioFocus;
     private final SubtitleController subtitles = new SubtitleController();
@@ -146,6 +150,31 @@ public final class PlaybackController {
                               TextFetcher textFetcher,
                               PlaybackServiceStarter serviceStarter,
                               AudioFocusRequester audioFocusRequester) {
+        this(queueRepository, progressRepository, settingsRepository, episodeRepository, feedRepository,
+                clock, backgroundRunner, mainExecutor, scheduler, textFetcher, serviceStarter,
+                audioFocusRequester, null, null);
+    }
+
+    /**
+     * 完整构造：额外注入统计仓库与本地时间，用于收听时长采集。
+     *
+     * @param statsRepository  统计仓库；为 null 时不记录收听会话
+     * @param localTimeProvider 本地时间；为 null 时使用系统时区
+     */
+    public PlaybackController(PlaybackQueueRepository queueRepository,
+                              PlaybackProgressRepository progressRepository,
+                              PlaybackSettingsRepository settingsRepository,
+                              EpisodeRepository episodeRepository,
+                              FeedRepository feedRepository,
+                              Clock clock,
+                              TaskRunner backgroundRunner,
+                              Executor mainExecutor,
+                              Scheduler scheduler,
+                              TextFetcher textFetcher,
+                              PlaybackServiceStarter serviceStarter,
+                              AudioFocusRequester audioFocusRequester,
+                              StatsRepository statsRepository,
+                              LocalTimeProvider localTimeProvider) {
         this.queueRepository = queueRepository;
         this.progressRepository = progressRepository;
         this.settingsRepository = settingsRepository;
@@ -163,6 +192,9 @@ public final class PlaybackController {
         if (audioFocusRequester != null) {
             audioFocusRequester.setOnFocusChangeListener(this::onAudioFocusChange);
         }
+        this.sessionTracker = new ListeningSessionTracker(clock,
+                localTimeProvider == null ? new SystemLocalTimeProvider() : localTimeProvider,
+                backgroundRunner, statsRepository);
     }
 
     // ------------------------------------------------------------ 对外状态
@@ -255,6 +287,8 @@ public final class PlaybackController {
      */
     public void detachPlayer() {
         stopTicking();
+        // 服务销毁：结束并落库当前收听会话，避免服务重建后重复计数。
+        sessionTracker.flush();
         if (gateway != null) {
             gateway.setListener(null);
         }
@@ -267,11 +301,15 @@ public final class PlaybackController {
         @Override
         public void onStateChanged(int playbackState) {
             publishState();
+            sessionTracker.onPlaybackStateChanged(playbackState,
+                    gateway != null && gateway.isPlaying());
         }
 
         @Override
         public void onIsPlayingChanged(boolean isPlaying) {
             publishState();
+            sessionTracker.onPlaybackStateChanged(
+                    gateway == null ? PlayerGateway.STATE_IDLE : gateway.getState(), isPlaying);
         }
 
         @Override
@@ -303,8 +341,18 @@ public final class PlaybackController {
      * 立即播放：替换队列并播放该剧集。
      */
     public void playNow(long episodeId) {
+        playNow(episodeId, 0L);
+    }
+
+    /**
+     * 立即播放并从指定位置开始：替换队列后从该位置续播。
+     *
+     * @param episodeId      剧集 id
+     * @param requestedStartMs 起始位置（毫秒），0 表示从头开始
+     */
+    public void playNow(long episodeId, long requestedStartMs) {
         queueRepository.replaceQueue(episodeId);
-        playEpisode(episodeId, 0L);
+        playEpisode(episodeId, requestedStartMs);
     }
 
     /**
@@ -493,6 +541,8 @@ public final class PlaybackController {
         completionHandled = false;
         outroHandled = false;
         pausedPositionMs = 0L;
+        // 切换剧集：结束并落库上一集的收听会话。
+        sessionTracker.onEpisodeChanged(episode.id, episode.feedId, feedTitle);
 
         long start = Math.max(0L, resumeMs);
         if (settings.getSkipIntroMs() > 0 && start < settings.getSkipIntroMs()) {
@@ -510,6 +560,7 @@ public final class PlaybackController {
             } else {
                 gateway.pause();
             }
+            sessionTracker.onPlaybackStateChanged(gateway.getState(), gateway.isPlaying());
         }
         publishState();
         startTicking();
@@ -549,6 +600,8 @@ public final class PlaybackController {
         gateway.pause();
         userPaused = true;
         pausedPositionMs = gateway.getPositionMs();
+        // 暂停：结束并落库当前收听会话。
+        sessionTracker.onPause();
         saveProgressNow();
         if (releaseFocus) {
             audioFocus.abandonFocus();
@@ -612,6 +665,8 @@ public final class PlaybackController {
         // 先申请音频焦点再开始播放，避免与其他播放器抢占声道。
         audioFocus.requestFocus();
         gateway.play();
+        // 恢复播放：重新开始一个收听会话。
+        sessionTracker.onResume();
         publishState();
     }
 
@@ -623,6 +678,8 @@ public final class PlaybackController {
             }
             gateway.seekTo(Math.max(0L, positionMs));
             pausedPositionMs = Math.max(0L, positionMs);
+            // 跳转：结束并落库当前收听会话。
+            sessionTracker.onSeek(Math.max(0L, positionMs));
             saveProgressNow();
             publishState();
         });
@@ -639,6 +696,8 @@ public final class PlaybackController {
             gateway.pause();
             gateway.stop();
         }
+        // 停止播放：结束并落库当前收听会话。
+        sessionTracker.onStop();
         stopTicking();
         audioFocus.abandonFocus();
         resumeSuppressed = false;
@@ -950,6 +1009,9 @@ public final class PlaybackController {
         long duration = gateway.getDurationMs() > 0L
                 ? gateway.getDurationMs() : episodeDuration();
 
+        // 收听时长采集：只在正在播放且就绪时累计，缓冲与暂停不计。
+        sessionTracker.onTick(position);
+
         if (sleepTimer.isExpired()) {
             sleepTimer.cancel();
             sleepTimerOption.postValue(SleepTimerOption.OFF);
@@ -990,6 +1052,8 @@ public final class PlaybackController {
     /** 媒体播放结束：落库、标记完成、清理定时并播放下一项。 */
     private void handleMediaEnded() {
         saveProgressNow();
+        // 播放结束：结束并落库当前收听会话。
+        sessionTracker.flush();
         long duration = gateway == null ? episodeDuration() : gateway.getDurationMs();
         if (!completionHandled) {
             completionHandled = true;
@@ -1052,6 +1116,11 @@ public final class PlaybackController {
                 completionHandled = false;
                 outroHandled = false;
                 pausedPositionMs = 0L;
+                // 播放列表自动推进：结束上一集的收听会话并切换到新剧集。
+                sessionTracker.onEpisodeChanged(episode.id, episode.feedId, feedTitle);
+                if (gateway != null) {
+                    sessionTracker.onPlaybackStateChanged(gateway.getState(), gateway.isPlaying());
+                }
                 publishState();
                 loadChapters(episode);
                 loadTranscript(episode);

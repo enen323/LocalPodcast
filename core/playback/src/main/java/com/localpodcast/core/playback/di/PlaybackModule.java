@@ -3,11 +3,13 @@ package com.localpodcast.core.playback.di;
 import com.localpodcast.core.common.concurrent.TaskRunner;
 import com.localpodcast.core.model.DownloadGuard;
 import com.localpodcast.core.common.time.Clock;
+import com.localpodcast.core.common.time.LocalTimeProvider;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.PlaybackProgressRepository;
 import com.localpodcast.core.model.repository.PlaybackQueueRepository;
 import com.localpodcast.core.model.repository.PlaybackSettingsRepository;
+import com.localpodcast.core.model.repository.StatsRepository;
 import com.localpodcast.core.playback.AndroidAudioFocusRequester;
 import com.localpodcast.core.playback.AudioFocusRequester;
 import com.localpodcast.core.playback.HandlerScheduler;
@@ -79,11 +81,13 @@ public final class PlaybackModule {
             TaskRunner taskRunner,
             TextFetcher textFetcher,
             PlaybackServiceStarter serviceStarter,
-            AudioFocusRequester audioFocusRequester) {
+            AudioFocusRequester audioFocusRequester,
+            StatsRepository statsRepository,
+            LocalTimeProvider localTimeProvider) {
         return new PlaybackController(queueRepository, progressRepository, settingsRepository,
                 episodeRepository, feedRepository, clock, taskRunner,
                 new MainThreadExecutor(), new HandlerScheduler(), textFetcher, serviceStarter,
-                audioFocusRequester);
+                audioFocusRequester, statsRepository, localTimeProvider);
     }
 
     /** 下载守卫：播放层向下载层提供"正在播放"信息与本地文件删除后的切换处理。 */

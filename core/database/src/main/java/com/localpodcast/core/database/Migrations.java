@@ -37,6 +37,21 @@ public final class Migrations {
         }
     };
 
+    /** 3 → 4：新增按本地日聚合的收听统计表。 */
+    public static final Migration MIGRATION_3_4 = new Migration(3, 4) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS `listening_stats_daily` ("
+                    + "`day_start_ms` INTEGER NOT NULL, "
+                    + "`feed_id` INTEGER NOT NULL, "
+                    + "`feed_title` TEXT, "
+                    + "`listened_ms` INTEGER NOT NULL, "
+                    + "PRIMARY KEY(`day_start_ms`, `feed_id`))");
+            database.execSQL("CREATE INDEX IF NOT EXISTS index_listening_stats_daily_feed_id"
+                    + " ON listening_stats_daily (`feed_id`)");
+        }
+    };
+
     private Migrations() {
     }
 }

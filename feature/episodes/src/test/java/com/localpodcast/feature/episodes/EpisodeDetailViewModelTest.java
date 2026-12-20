@@ -133,6 +133,30 @@ public class EpisodeDetailViewModelTest {
     }
 
     @Test
+    public void resettingProgressClearsTheSavedPosition() {
+        repository.add(1L, 5L, "剧集", 1_000L);
+        FakeProgressRepository progressRepository = new FakeProgressRepository();
+        EpisodeDetailViewModel viewModel = new EpisodeDetailViewModel(repository, null, null, null,
+                Runnable::run, progressRepository);
+
+        viewModel.load(1L);
+        viewModel.resetProgress();
+
+        assertEquals(1, progressRepository.resetEpisodeIds.size());
+        assertEquals(Long.valueOf(1L), progressRepository.resetEpisodeIds.get(0));
+    }
+
+    @Test
+    public void resettingProgressIsIgnoredWhenNoRepositoryIsAvailable() {
+        repository.add(1L, 5L, "剧集", 1_000L);
+
+        viewModel.load(1L);
+        viewModel.resetProgress();
+
+        assertTrue(viewModel.getState().getValue() != null);
+    }
+
+    @Test
     public void episodeWithoutShownotesHasEmptyContent() {
         EpisodeItem item = repository.add(1L, 5L, "没有说明的剧集", 1_000L);
         assertTrue(item.getEpisode().contentHtml == null);

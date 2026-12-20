@@ -14,6 +14,7 @@ import com.localpodcast.core.model.PlaybackProgress;
 import com.localpodcast.core.model.repository.DownloadService;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
+import com.localpodcast.core.model.repository.PlaybackProgressRepository;
 import com.localpodcast.core.parser.shownotes.ShownotesCleaner;
 import com.localpodcast.core.parser.shownotes.ShownotesContent;
 
@@ -32,6 +33,7 @@ public class EpisodeDetailViewModel extends ViewModel {
     private final DownloadService downloadService;
     private final DownloadGuard downloadGuard;
     private final TaskRunner taskRunner;
+    private final PlaybackProgressRepository progressRepository;
 
     private final MutableLiveData<EpisodeDetailUiState> state = new MutableLiveData<>();
     private final MutableLiveData<Event<String>> messages = new MutableLiveData<>();
@@ -39,15 +41,36 @@ public class EpisodeDetailViewModel extends ViewModel {
 
     private long episodeId;
 
-    @Inject
     public EpisodeDetailViewModel(EpisodeRepository repository, FeedRepository feedRepository,
                                   DownloadService downloadService, DownloadGuard downloadGuard,
                                   TaskRunner taskRunner) {
+        this(repository, feedRepository, downloadService, downloadGuard, taskRunner, null);
+    }
+
+    @Inject
+    public EpisodeDetailViewModel(EpisodeRepository repository, FeedRepository feedRepository,
+                                  DownloadService downloadService, DownloadGuard downloadGuard,
+                                  TaskRunner taskRunner,
+                                  PlaybackProgressRepository progressRepository) {
         this.repository = repository;
         this.feedRepository = feedRepository;
         this.downloadService = downloadService;
         this.downloadGuard = downloadGuard;
         this.taskRunner = taskRunner;
+        this.progressRepository = progressRepository;
+    }
+
+    /**
+     * 重置进度：位置归零并标记为未完成，剧集会重新出现在未听列表中。
+     */
+    public void resetProgress() {
+        if (episodeId <= 0L || progressRepository == null) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            progressRepository.reset(episodeId);
+            state.postValue(buildState(episodeId));
+        });
     }
 
     /** 剧集详情界面状态。 */

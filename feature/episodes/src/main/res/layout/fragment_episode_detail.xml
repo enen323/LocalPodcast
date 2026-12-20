@@ -148,6 +148,14 @@
                     tools:visibility="visible" />
             </LinearLayout>
 
+            <Button
+                android:id="@+id/reset_progress_button"
+                style="?attr/materialButtonOutlinedStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/feature_episodes_reset_progress" />
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

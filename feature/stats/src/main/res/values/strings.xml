@@ -1,4 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feature_stats_title">统计</string>
-    <string name="feature_stats_message">收听时长、排行、未听列表与播放历史功能尚未接入。</string>
+    <string name="feature_stats_tab_overview">概览</string>
+    <string name="feature_stats_tab_unplayed">未听</string>
+    <string name="feature_stats_tab_history">历史</string>
+    <string name="feature_stats_today">今日</string>
+    <string name="feature_stats_last7days">近 7 日</string>
+    <string name="feature_stats_total">累计</string>
+    <string name="feature_stats_listened_count">已听剧集 %1$d 集</string>
+    <string name="feature_stats_ranking_title">收听排行</string>
+    <string name="feature_stats_ranking_empty">还没有收听记录</string>
+    <string name="feature_stats_unplayed_title">未听剧集（%1$d）</string>
+    <string name="feature_stats_unplayed_empty">没有未听的剧集</string>
+    <string name="feature_stats_history_title">播放历史</string>
+    <string name="feature_stats_history_empty">还没有播放记录</string>
+    <string name="feature_stats_clear_history">清空</string>
+    <string name="feature_stats_clear_history_title">清空播放历史</string>
+    <string name="feature_stats_clear_history_message">清空后播放历史会被移除，累计收听时长与已听剧集数保持不变。</string>
+    <string name="feature_stats_clear_history_confirm">清空</string>
+    <string name="feature_stats_cancel">取消</string>
+    <string name="feature_stats_reset_progress">重置进度</string>
+    <string name="feature_stats_reset_progress_done">已重置进度</string>
+    <string name="feature_stats_resume">继续播放</string>
+    <string name="feature_stats_meta">%1$s · %2$s</string>
+    <string name="feature_stats_history_meta">%1$s · %2$s · 共 %3$s</string>
+    <string name="feature_stats_play_count">最近 %1$d 次</string>
+    <string name="feature_stats_duration_hours_minutes">%1$d 小时 %2$02d 分</string>
+    <string name="feature_stats_duration_minutes">%1$d 分钟</string>
 </resources>

@@ -2,6 +2,7 @@ package com.localpodcast.core.database;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -32,7 +33,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 数据库迁移单测：1 → 2 → 3 迁移后既有数据不丢失（DB-01）。
+ * 数据库迁移单测：1 → 2 → 3 → 4 迁移后既有数据不丢失（DB-01）。
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
@@ -58,20 +59,18 @@ public class MigrationTest {
         assertNotNull(schemaFile(1));
         assertNotNull(schemaFile(2));
         assertNotNull(schemaFile(3));
+        assertNotNull(schemaFile(4));
     }
 
     @Test
-    public void migrationFrom1To3KeepsExistingData() {
+    public void migrationFrom1To4KeepsExistingData() {
         JsonObject schema = readSchema(1);
 
         File databaseFile = context.getDatabasePath(DB_NAME);
         createVersionDatabase(databaseFile, schema, 1);
         seedVersion1Data(databaseFile);
 
-        AppDatabase database = Room.databaseBuilder(context, AppDatabase.class, DB_NAME)
-                .addMigrations(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3)
-                .allowMainThreadQueries()
-                .build();
+        AppDatabase database = openWithMigrations();
         try {
             // 触发打开与迁移
             SupportSQLiteDatabase sqlite = database.getOpenHelper().getWritableDatabase();
@@ -97,10 +96,13 @@ public class MigrationTest {
             // 新增的自动下载开启时间戳字段可用
             assertEquals(null, feed.autoDownloadEnabledAt);
 
-            // identity hash 已更新为版本 3
+            // 新增的按日聚合表可用
+            database.listeningStatsDailyDao().upsert(dailyEntity(1_000L, feed.id, "旧订阅"));
+
+            // identity hash 已更新为版本 4
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(3).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(4).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -118,10 +120,7 @@ public class MigrationTest {
         createVersionDatabase(databaseFile, schema, 2);
         seedVersion1Data(databaseFile);
 
-        AppDatabase database = Room.databaseBuilder(context, AppDatabase.class, DB_NAME)
-                .addMigrations(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3)
-                .allowMainThreadQueries()
-                .build();
+        AppDatabase database = openWithMigrations();
         try {
             SupportSQLiteDatabase sqlite = database.getOpenHelper().getWritableDatabase();
             FeedEntity feed = database.feedDao().findByUrl("https://example.com/feed.xml");
@@ -136,12 +135,69 @@ public class MigrationTest {
 
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(3).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(4).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
             database.close();
         }
+    }
+
+    /**
+     * 版本 3 → 4：新增按本地日聚合的统计表，既有数据不丢失。
+     */
+    @Test
+    public void migrationFrom3To4AddsListeningStatsDailyTable() {
+        JsonObject schema = readSchema(3);
+        File databaseFile = context.getDatabasePath(DB_NAME);
+        createVersionDatabase(databaseFile, schema, 3);
+        seedVersion1Data(databaseFile);
+
+        AppDatabase database = openWithMigrations();
+        try {
+            SupportSQLiteDatabase sqlite = database.getOpenHelper().getWritableDatabase();
+
+            // 既有数据仍在
+            FeedEntity feed = database.feedDao().findByUrl("https://example.com/feed.xml");
+            assertNotNull(feed);
+            assertEquals("旧订阅", feed.title);
+            assertEquals(1, database.episodeDao().getByFeed(feed.id).size());
+
+            // 新表已创建并可写入
+            assertEquals(0, database.listeningStatsDailyDao().getAll().size());
+            database.listeningStatsDailyDao().upsert(dailyEntity(60_000L, feed.id, "旧订阅"));
+            assertEquals(1, database.listeningStatsDailyDao().getAll().size());
+            assertEquals(60_000L, database.listeningStatsDailyDao().getAll().get(0).listenedMs);
+
+            try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals(readSchema(4).getAsJsonObject("database").get("identityHash").getAsString(),
+                        cursor.getString(0));
+            }
+        } finally {
+            database.close();
+        }
+    }
+
+    /** 以完整迁移链打开数据库。 */
+    private AppDatabase openWithMigrations() {
+        return Room.databaseBuilder(context, AppDatabase.class, DB_NAME)
+                .addMigrations(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3,
+                        Migrations.MIGRATION_3_4)
+                .allowMainThreadQueries()
+                .build();
+    }
+
+    /** 构造一条按日聚合记录。 */
+    private static com.localpodcast.core.database.entity.ListeningStatsDailyEntity dailyEntity(
+            long listenedMs, long feedId, String feedTitle) {
+        com.localpodcast.core.database.entity.ListeningStatsDailyEntity entity =
+                new com.localpodcast.core.database.entity.ListeningStatsDailyEntity();
+        entity.dayStartMs = 1_700_000_000_000L;
+        entity.feedId = feedId;
+        entity.feedTitle = feedTitle;
+        entity.listenedMs = listenedMs;
+        return entity;
     }
 
     /** 用导出的 schema 手工建库。 */

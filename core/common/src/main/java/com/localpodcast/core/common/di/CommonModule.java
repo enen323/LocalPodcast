@@ -6,7 +6,9 @@ import com.localpodcast.core.common.concurrent.SerialTaskRunner;
 import com.localpodcast.core.common.concurrent.TaskRunner;
 import com.localpodcast.core.common.file.OpmlFileStore;
 import com.localpodcast.core.common.time.Clock;
+import com.localpodcast.core.common.time.LocalTimeProvider;
 import com.localpodcast.core.common.time.SystemClock;
+import com.localpodcast.core.common.time.SystemLocalTimeProvider;
 
 import dagger.Module;
 import dagger.Provides;
@@ -30,6 +32,15 @@ public final class CommonModule {
     @Singleton
     public static Clock provideClock() {
         return new SystemClock();
+    }
+
+    /**
+     * 本地时间：统计按本地时区切日聚合时使用。
+     */
+    @Provides
+    @Singleton
+    public static LocalTimeProvider provideLocalTimeProvider() {
+        return new SystemLocalTimeProvider();
     }
 
     /** 后台任务执行器：耗时工作统一放这里，避免阻塞主线程。 */

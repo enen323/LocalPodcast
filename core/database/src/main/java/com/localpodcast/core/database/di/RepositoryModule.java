@@ -3,6 +3,7 @@ package com.localpodcast.core.database.di;
 import com.localpodcast.core.common.concurrent.SerialWriteQueue;
 import com.localpodcast.core.common.concurrent.WriteQueue;
 import com.localpodcast.core.common.time.Clock;
+import com.localpodcast.core.common.time.LocalTimeProvider;
 import com.localpodcast.core.database.AppDatabase;
 import com.localpodcast.core.database.repository.DataStoreSettingsRepository;
 import com.localpodcast.core.database.repository.DownloadRepositoryImpl;
@@ -10,6 +11,7 @@ import com.localpodcast.core.database.repository.EpisodeRepositoryImpl;
 import com.localpodcast.core.database.repository.OpmlRepositoryImpl;
 import com.localpodcast.core.database.repository.PlaybackProgressRepositoryImpl;
 import com.localpodcast.core.database.repository.PlaybackQueueRepositoryImpl;
+import com.localpodcast.core.database.repository.StatsRepositoryImpl;
 import com.localpodcast.core.database.repository.SubscriptionRepository;
 import com.localpodcast.core.model.repository.DownloadRepository;
 import com.localpodcast.core.model.repository.DownloadSettingsRepository;
@@ -20,6 +22,7 @@ import com.localpodcast.core.model.repository.PlaybackProgressRepository;
 import com.localpodcast.core.model.repository.PlaybackQueueRepository;
 import com.localpodcast.core.model.repository.PlaybackSettingsRepository;
 import com.localpodcast.core.model.repository.SettingsRepository;
+import com.localpodcast.core.model.repository.StatsRepository;
 import com.localpodcast.core.network.FeedHttpClient;
 import com.localpodcast.core.parser.FeedParser;
 
@@ -118,5 +121,13 @@ public final class RepositoryModule {
     public static PlaybackSettingsRepository providePlaybackSettingsRepository(
             DataStore<Preferences> dataStore) {
         return new DataStoreSettingsRepository(dataStore);
+    }
+
+    /** 统计仓库：收听会话落库、按本地日聚合与统计查询。 */
+    @Provides
+    @Singleton
+    public static StatsRepository provideStatsRepository(AppDatabase database, WriteQueue writeQueue,
+                                                         LocalTimeProvider localTimeProvider) {
+        return new StatsRepositoryImpl(database, writeQueue, localTimeProvider);
     }
 }

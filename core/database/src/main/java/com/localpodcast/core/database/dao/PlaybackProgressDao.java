@@ -30,6 +30,10 @@ public interface PlaybackProgressDao {
     @Query("SELECT COUNT(*) FROM playback_progress WHERE completed = 1")
     LiveData<Integer> observeCompletedCount();
 
+    /** 已完成（已听）剧集数，阻塞读。 */
+    @Query("SELECT COUNT(*) FROM playback_progress WHERE completed = 1")
+    int getCompletedCount();
+
     @Query("UPDATE playback_progress SET position_ms = :positionMs, duration_ms = :durationMs,"
             + " completed = :completed, last_played_at = :timestamp, updated_at = :timestamp"
             + " WHERE episode_id = :episodeId")

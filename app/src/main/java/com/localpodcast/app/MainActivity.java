@@ -255,6 +255,12 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
     }
 
     @Override
+    public void playEpisodeFrom(long episodeId, long positionMs) {
+        startPlayback(() -> playbackController.playNow(episodeId, positionMs));
+        openPlayer(episodeId, positionMs);
+    }
+
+    @Override
     public void enqueueEpisode(long episodeId) {
         playbackController.enqueue(episodeId);
     }

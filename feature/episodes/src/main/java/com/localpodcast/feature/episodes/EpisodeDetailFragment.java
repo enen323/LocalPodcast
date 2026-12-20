@@ -74,6 +74,7 @@ public class EpisodeDetailFragment extends Fragment {
         binding.playButton.setOnClickListener(v -> playEpisode());
         binding.enqueueButton.setOnClickListener(v -> enqueueEpisode());
         binding.downloadButton.setOnClickListener(v -> onDownloadClicked());
+        binding.resetProgressButton.setOnClickListener(v -> onResetProgressClicked());
         viewModel.load(episodeId);
     }
 
@@ -179,6 +180,15 @@ public class EpisodeDetailFragment extends Fragment {
             return;
         }
         viewModel.toggleDownload();
+    }
+
+    /** 重置进度：进度归零并标记为未完成，剧集会重新出现在未听列表中。 */
+    private void onResetProgressClicked() {
+        viewModel.resetProgress();
+        if (binding != null) {
+            Snackbar.make(binding.getRoot(), R.string.feature_episodes_reset_progress_done,
+                    Snackbar.LENGTH_LONG).show();
+        }
     }
 
     private String formatDate(Long published) {

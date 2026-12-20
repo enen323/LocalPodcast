@@ -35,6 +35,16 @@ public interface AppNavigator {
     void playEpisode(long episodeId);
 
     /**
+     * 从指定位置继续播放某个剧集：替换队列并从该位置开始播放。
+     *
+     * <p>播放历史中的"继续播放"使用该入口，进度位置来自最近一次会话。
+     *
+     * @param episodeId  剧集 id
+     * @param positionMs 起始位置（毫秒）
+     */
+    void playEpisodeFrom(long episodeId, long positionMs);
+
+    /**
      * 把剧集加入播放队列末尾。
      *
      * @param episodeId 剧集 id
