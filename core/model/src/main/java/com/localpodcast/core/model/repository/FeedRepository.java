@@ -4,6 +4,7 @@ import androidx.lifecycle.LiveData;
 
 import com.localpodcast.core.model.Category;
 import com.localpodcast.core.model.Feed;
+import com.localpodcast.core.model.FeedSummary;
 import com.localpodcast.core.model.RefreshResult;
 import com.localpodcast.core.model.SubscriptionResult;
 
@@ -54,4 +55,14 @@ public interface FeedRepository {
 
     /** 设置订阅是否参与后台定时刷新。 */
     void setKeepUpdated(long feedId, boolean keepUpdated);
+
+    /**
+     * 订阅下的剧集 id（取消订阅时用于取消相关下载任务）。
+     */
+    List<Long> getEpisodeIds(long feedId);
+
+    /**
+     * 观察订阅首页列表：订阅信息 + 未听数量 + 最近剧集时间。
+     */
+    LiveData<List<FeedSummary>> observeFeedSummaries();
 }

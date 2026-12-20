@@ -1,4 +1,4 @@
 <resources>
     <string name="feature_downloads_title">下载</string>
-    <string name="feature_downloads_message">下载队列、并发控制、暂停继续与自动清理将在 M5 实现。</string>
+    <string name="feature_downloads_message">下载队列、并发控制、暂停继续与自动清理功能尚未接入。</string>
 </resources>

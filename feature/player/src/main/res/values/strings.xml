@@ -1,4 +1,4 @@
 <resources>
     <string name="feature_player_title">播放器</string>
-    <string name="feature_player_message">播放页、队列、倍速、章节与字幕将在 M3/M4 实现。</string>
+    <string name="feature_player_message">播放页、队列、倍速、章节与字幕功能尚未接入。</string>
 </resources>

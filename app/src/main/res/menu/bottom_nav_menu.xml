@@ -12,9 +12,9 @@
         android:title="@string/nav_episodes" />
 
     <item
-        android:id="@+id/playerFragment"
-        android:icon="@drawable/ic_nav_player"
-        android:title="@string/nav_player" />
+        android:id="@+id/favoritesFragment"
+        android:icon="@drawable/ic_nav_favorites"
+        android:title="@string/nav_favorites" />
 
     <item
         android:id="@+id/downloadsFragment"

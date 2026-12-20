@@ -1,4 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="feature_episodes_title">剧集</string>
-    <string name="feature_episodes_message">节目/剧集列表、分页、搜索与分类筛选将在 M2 实现。</string>
+    <string name="feature_episodes_filter_all">全部</string>
+    <string name="feature_episodes_filter_unplayed">未听</string>
+    <string name="feature_episodes_filter_downloaded">已下载</string>
+    <string name="feature_episodes_filter_favorite">收藏</string>
+    <string name="feature_episodes_category_all">全部分类</string>
+    <string name="feature_episodes_uncategorized">未分类</string>
+    <string name="feature_episodes_empty">该订阅下暂无剧集</string>
+    <string name="feature_episodes_empty_results">没有匹配的剧集</string>
+    <string name="feature_episodes_empty_category">该分类下暂无剧集</string>
+    <string name="feature_episodes_empty_favorites">还没有收藏的剧集</string>
+    <string name="feature_episodes_progress">已收听 %1$d%%</string>
+    <string name="feature_episodes_downloaded">已下载</string>
+    <string name="feature_episodes_not_downloaded">未下载</string>
+    <string name="feature_episodes_downloading">下载中</string>
+    <string name="feature_episodes_queued">等待下载</string>
+    <string name="feature_episodes_paused">已暂停</string>
+    <string name="feature_episodes_download_failed">下载失败</string>
+    <string name="feature_episodes_video_badge">视频</string>
+    <string name="feature_episodes_favorite">收藏</string>
+    <string name="feature_episodes_feed_cover">节目封面</string>
+    <string name="feature_episodes_unsubscribe">取消订阅</string>
+    <string name="feature_episodes_unsubscribe_title">取消订阅</string>
+    <string name="feature_episodes_unsubscribe_message">取消订阅后会删除该订阅的剧集、进度、队列与已下载文件。</string>
+    <string name="feature_episodes_unsubscribed">已取消订阅</string>
+    <string name="feature_episodes_cancel">取消</string>
+    <string name="feature_episodes_search_hint">搜索剧集或订阅</string>
+    <string name="feature_episodes_search_clear">清空</string>
+    <string name="feature_episodes_chapters">章节</string>
+    <string name="feature_episodes_transcript">字幕</string>
+    <string name="feature_episodes_shownotes_title">节目说明</string>
+    <string name="feature_episodes_shownotes_empty">本期没有节目说明</string>
+    <string name="feature_episodes_missing">该剧集已不存在</string>
+    <string name="feature_episodes_open_link_title">打开外部链接</string>
+    <string name="feature_episodes_open_link">打开</string>
+    <string name="feature_episodes_open_link_failed">无法打开该链接</string>
 </resources>

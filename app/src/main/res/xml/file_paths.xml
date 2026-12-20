@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- OPML 导出文件写入 cache 目录，通过分享面板发出 -->
+    <cache-path
+        name="opml_export"
+        path="opml/" />
+    <cache-path
+        name="cache_root"
+        path="." />
+</paths>

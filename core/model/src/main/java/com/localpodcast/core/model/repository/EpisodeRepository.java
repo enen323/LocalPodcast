@@ -2,7 +2,10 @@ package com.localpodcast.core.model.repository;
 
 import androidx.lifecycle.LiveData;
 
+import com.localpodcast.core.model.DownloadState;
 import com.localpodcast.core.model.Episode;
+import com.localpodcast.core.model.EpisodeItem;
+import com.localpodcast.core.model.EpisodeQuery;
 import com.localpodcast.core.model.PlaybackProgress;
 
 import java.util.List;
@@ -35,4 +38,23 @@ public interface EpisodeRepository {
 
     /** 查询播放进度（阻塞读）。 */
     PlaybackProgress findProgress(long episodeId);
+
+    /**
+     * 观察满足查询条件的剧集列表条目。
+     *
+     * <p>条目包含播放进度与下载状态；筛选口径与 {@link #observeEpisodeCount(EpisodeQuery)} 一致。
+     */
+    LiveData<List<EpisodeItem>> observeEpisodeItems(EpisodeQuery query);
+
+    /**
+     * 观察满足查询条件的剧集总数。
+     *
+     * <p>口径与列表查询完全一致（含“已下载”的本地文件校验）。
+     */
+    LiveData<Integer> observeEpisodeCount(EpisodeQuery query);
+
+    /**
+     * 查询剧集的下载状态；没有下载记录时返回 null。
+     */
+    DownloadState findDownloadState(long episodeId);
 }

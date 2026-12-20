@@ -1,0 +1,135 @@
+package com.localpodcast.feature.episodes;
+
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+
+import com.localpodcast.core.common.concurrent.TaskRunner;
+import com.localpodcast.core.common.event.Event;
+import com.localpodcast.core.model.EpisodeFilter;
+import com.localpodcast.core.model.EpisodeItem;
+import com.localpodcast.core.model.EpisodeQuery;
+import com.localpodcast.core.model.Feed;
+import com.localpodcast.core.model.RefreshResult;
+import com.localpodcast.core.model.repository.EpisodeRepository;
+import com.localpodcast.core.model.repository.FeedRepository;
+
+import javax.inject.Inject;
+
+import dagger.hilt.android.lifecycle.HiltViewModel;
+
+/**
+ * 节目详情页 ViewModel：订阅信息、剧集分页列表、筛选与刷新。
+ */
+@HiltViewModel
+public class FeedDetailViewModel extends PagedEpisodeViewModel {
+
+    private final EpisodeRepository repository;
+    private final FeedRepository feedRepository;
+    private final MutableLiveData<Feed> feed = new MutableLiveData<>();
+    private final MutableLiveData<Event<String>> messages = new MutableLiveData<>();
+    private final MutableLiveData<Boolean> refreshing = new MutableLiveData<>(Boolean.FALSE);
+    private final MutableLiveData<Event<Long>> unsubscribed = new MutableLiveData<>();
+
+    @Inject
+    public FeedDetailViewModel(EpisodeRepository repository, FeedRepository feedRepository,
+                               TaskRunner taskRunner) {
+        super(repository, taskRunner, null);
+        this.repository = repository;
+        this.feedRepository = feedRepository;
+    }
+
+    /**
+     * 载入指定订阅：订阅信息 + 该订阅的剧集列表。
+     */
+    public void setFeedId(long feedId) {
+        if (getTemplate() != null && getTemplate().getFeedId() == feedId) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            Feed loaded = feedRepository == null ? null : feedRepository.findFeedById(feedId);
+            feed.postValue(loaded);
+        });
+        applyQuery(EpisodeQuery.builder().feedId(feedId).build());
+    }
+
+    /** 当前订阅信息。 */
+    public LiveData<Feed> getFeed() {
+        return feed;
+    }
+
+    /** 一次性提示消息。 */
+    public LiveData<Event<String>> getMessages() {
+        return messages;
+    }
+
+    /** 是否正在刷新。 */
+    public LiveData<Boolean> getRefreshing() {
+        return refreshing;
+    }
+
+    /** 取消订阅完成事件（携带订阅 id）。 */
+    public LiveData<Event<Long>> getUnsubscribed() {
+        return unsubscribed;
+    }
+
+    /** 当前订阅 id。 */
+    public long getFeedId() {
+        return getTemplate() == null ? 0L : getTemplate().getFeedId();
+    }
+
+    /** 切换筛选口径。 */
+    public void selectFilter(EpisodeFilter filter) {
+        setFilter(filter);
+    }
+
+    /**
+     * 刷新当前订阅。
+     */
+    public void refreshFeed() {
+        long feedId = getFeedId();
+        if (feedId <= 0L) {
+            return;
+        }
+        refreshing.setValue(Boolean.TRUE);
+        taskRunner.execute(() -> {
+            RefreshResult result = feedRepository.refreshFeed(feedId);
+            refreshing.postValue(Boolean.FALSE);
+            if (result != null && result.isFailed()) {
+                messages.postValue(new Event<>("刷新失败：" + result.getMessage()));
+            }
+            Feed loaded = feedRepository == null ? null : feedRepository.findFeedById(feedId);
+            feed.postValue(loaded);
+        });
+    }
+
+    /**
+     * 取消订阅。
+     */
+    public void unsubscribe() {
+        long feedId = getFeedId();
+        if (feedId <= 0L) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            feedRepository.unsubscribe(feedId);
+            unsubscribed.postValue(new Event<>(feedId));
+        });
+    }
+
+    /**
+     * 收藏 / 取消收藏列表中的剧集。
+     */
+    public void toggleFavorite(EpisodeItem item) {
+        if (item == null) {
+            return;
+        }
+        long episodeId = item.getEpisodeId();
+        boolean favorite = !item.isFavorite();
+        taskRunner.execute(() -> repository.setFavorite(episodeId, favorite));
+    }
+
+    @Override
+    protected EpisodeEmptyState getEmptyState() {
+        return EpisodeEmptyState.NO_EPISODES;
+    }
+}

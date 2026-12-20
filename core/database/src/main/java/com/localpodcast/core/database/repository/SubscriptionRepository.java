@@ -3,6 +3,7 @@ package com.localpodcast.core.database.repository;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MediatorLiveData;
 
+import com.localpodcast.core.common.concurrent.SingleFlight;
 import com.localpodcast.core.common.concurrent.WriteQueue;
 import com.localpodcast.core.common.text.UrlNormalizer;
 import com.localpodcast.core.common.time.Clock;
@@ -13,10 +14,13 @@ import com.localpodcast.core.database.entity.CategoryCount;
 import com.localpodcast.core.database.entity.EpisodeEntity;
 import com.localpodcast.core.database.entity.FeedCategoryEntity;
 import com.localpodcast.core.database.entity.FeedEntity;
+import com.localpodcast.core.database.entity.FeedLatestEpisode;
+import com.localpodcast.core.database.entity.FeedUnreadCount;
 import com.localpodcast.core.database.mapper.DomainMappers;
 import com.localpodcast.core.model.Category;
 import com.localpodcast.core.model.Episode;
 import com.localpodcast.core.model.Feed;
+import com.localpodcast.core.model.FeedSummary;
 import com.localpodcast.core.model.FetchResult;
 import com.localpodcast.core.model.ParseResult;
 import com.localpodcast.core.model.RefreshResult;
@@ -25,6 +29,7 @@ import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.network.FeedHttpClient;
 import com.localpodcast.core.parser.FeedParser;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -49,8 +54,15 @@ public final class SubscriptionRepository implements FeedRepository {
     private final WriteQueue writeQueue;
     private final Clock clock;
 
+    /** 同一订阅的并发刷新只执行一次（单飞）。 */
+    private final SingleFlight<Long, RefreshResult> refreshFlights = new SingleFlight<>();
+
     private final FeedListLiveData feeds;
     private final MediatorLiveData<List<Category>> categories = new MediatorLiveData<>();
+    private final MediatorLiveData<List<FeedSummary>> feedSummaries = new MediatorLiveData<>();
+    private List<Feed> latestFeeds = Collections.emptyList();
+    private Map<Long, Integer> latestUnreadCounts = Collections.emptyMap();
+    private Map<Long, Long> latestEpisodeTimes = Collections.emptyMap();
     private List<CategoryCount> latestCategoryCounts = Collections.emptyList();
     private int latestUncategorizedCount;
 
@@ -72,6 +84,32 @@ public final class SubscriptionRepository implements FeedRepository {
             latestUncategorizedCount = count == null ? 0 : count;
             rebuildCategories();
         });
+        feedSummaries.addSource(feeds, list -> {
+            latestFeeds = list == null ? Collections.emptyList() : list;
+            rebuildFeedSummaries();
+        });
+        feedSummaries.addSource(episodeDao.observeUnreadCounts(), counts -> {
+            Map<Long, Integer> unread = new HashMap<>();
+            if (counts != null) {
+                for (FeedUnreadCount count : counts) {
+                    unread.put(count.feedId, count.unreadCount);
+                }
+            }
+            latestUnreadCounts = unread;
+            rebuildFeedSummaries();
+        });
+        feedSummaries.addSource(episodeDao.observeLatestPublishedAt(), latest -> {
+            Map<Long, Long> times = new HashMap<>();
+            if (latest != null) {
+                for (FeedLatestEpisode item : latest) {
+                    if (item.latestPublishedAt != null) {
+                        times.put(item.feedId, item.latestPublishedAt);
+                    }
+                }
+            }
+            latestEpisodeTimes = times;
+            rebuildFeedSummaries();
+        });
     }
 
     // ------------------------------------------------------------------ 读
@@ -92,6 +130,16 @@ public final class SubscriptionRepository implements FeedRepository {
     @Override
     public LiveData<List<Category>> observeCategories() {
         return categories;
+    }
+
+    @Override
+    public LiveData<List<FeedSummary>> observeFeedSummaries() {
+        return feedSummaries;
+    }
+
+    @Override
+    public List<Long> getEpisodeIds(long feedId) {
+        return episodeDao.getIdsByFeed(feedId);
     }
 
     @Override
@@ -141,8 +189,17 @@ public final class SubscriptionRepository implements FeedRepository {
 
     @Override
     public boolean unsubscribe(long feedId) {
+        // 先取出已下载文件路径：删除订阅会级联清掉下载记录，文件需要单独清理
+        List<String> downloadedPaths = episodeDao.getDownloadPathsByFeed(feedId);
         Integer deleted = write(() -> feedDao.deleteById(feedId));
-        return deleted != null && deleted > 0;
+        boolean removed = deleted != null && deleted > 0;
+        if (removed) {
+            for (String path : downloadedPaths) {
+                deleteQuietly(path);
+                deleteQuietly(path + ".part");
+            }
+        }
+        return removed;
     }
 
     @Override
@@ -153,6 +210,17 @@ public final class SubscriptionRepository implements FeedRepository {
 
     @Override
     public RefreshResult refreshFeed(long feedId) {
+        try {
+            return refreshFlights.run(feedId, () -> doRefreshFeed(feedId));
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException("刷新失败", e);
+        }
+    }
+
+    /** 单个订阅的刷新逻辑。 */
+    private RefreshResult doRefreshFeed(long feedId) {
         FeedEntity feed = feedDao.findById(feedId);
         if (feed == null) {
             return RefreshResult.failed("订阅不存在", 0);
@@ -304,6 +372,32 @@ public final class SubscriptionRepository implements FeedRepository {
             guids.add(episode.guid);
         }
         return episodeDao.markMissing(feedId, guids, now);
+    }
+
+    /** 合并订阅、未听数量与最近剧集时间。 */
+    private void rebuildFeedSummaries() {
+        List<FeedSummary> result = new ArrayList<>(latestFeeds.size());
+        for (Feed feed : latestFeeds) {
+            Integer unread = latestUnreadCounts.get(feed.id);
+            result.add(new FeedSummary(feed, unread == null ? 0 : unread,
+                    latestEpisodeTimes.get(feed.id)));
+        }
+        feedSummaries.setValue(result);
+    }
+
+    /** 尽力删除文件，失败不影响其它数据。 */
+    private static void deleteQuietly(String path) {
+        if (path == null || path.trim().isEmpty()) {
+            return;
+        }
+        try {
+            File file = new File(path);
+            if (file.exists()) {
+                file.delete();
+            }
+        } catch (RuntimeException ignored) {
+            // 文件清理失败不阻断取消订阅流程
+        }
     }
 
     private void rebuildCategories() {

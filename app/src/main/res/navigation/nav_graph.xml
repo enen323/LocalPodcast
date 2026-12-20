@@ -16,9 +16,50 @@
         android:label="@string/nav_episodes" />
 
     <fragment
+        android:id="@+id/favoritesFragment"
+        android:name="com.localpodcast.feature.episodes.FavoritesFragment"
+        android:label="@string/nav_favorites" />
+
+    <fragment
+        android:id="@+id/feedDetailFragment"
+        android:name="com.localpodcast.feature.episodes.FeedDetailFragment"
+        android:label="@string/nav_feed_detail">
+
+        <argument
+            android:name="feedId"
+            app:argType="long" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/episodeDetailFragment"
+        android:name="com.localpodcast.feature.episodes.EpisodeDetailFragment"
+        android:label="@string/nav_episode_detail">
+
+        <argument
+            android:name="episodeId"
+            app:argType="long" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/searchFragment"
+        android:name="com.localpodcast.feature.episodes.SearchFragment"
+        android:label="@string/nav_search" />
+
+    <fragment
         android:id="@+id/playerFragment"
         android:name="com.localpodcast.feature.player.PlayerFragment"
-        android:label="@string/nav_player" />
+        android:label="@string/nav_player">
+
+        <argument
+            android:name="episodeId"
+            android:defaultValue="0L"
+            app:argType="long" />
+
+        <argument
+            android:name="positionMs"
+            android:defaultValue="0L"
+            app:argType="long" />
+    </fragment>
 
     <fragment
         android:id="@+id/downloadsFragment"
