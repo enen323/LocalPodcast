@@ -104,6 +104,14 @@
                     android:text="@string/feature_episodes_play_now" />
 
                 <Button
+                    android:id="@+id/download_button"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/feature_episodes_download_action" />
+
+                <Button
                     android:id="@+id/enqueue_button"
                     style="?attr/materialButtonOutlinedStyle"
                     android:layout_width="wrap_content"

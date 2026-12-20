@@ -29,6 +29,14 @@ public final class Migrations {
         }
     };
 
+    /** 2 → 3：新增自动下载开启时间戳，用于判定"开启之后新增的剧集"。 */
+    public static final Migration MIGRATION_2_3 = new Migration(2, 3) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE feeds ADD COLUMN auto_download_enabled_at INTEGER");
+        }
+    };
+
     private Migrations() {
     }
 }

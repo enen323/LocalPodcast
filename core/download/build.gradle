@@ -13,11 +13,15 @@ dependencies {
     implementation project(':core:common')
     implementation project(':core:model')
     implementation project(':core:database')
+    // OkHttp 客户端与下载专用超时配置
+    implementation project(':core:network')
 
     // WorkManager + HiltWorkerFactory
     implementation libs.androidx.work.runtime
     implementation libs.androidx.hilt.work
     annotationProcessor libs.androidx.hilt.compiler
+
+    implementation libs.okhttp
 
     implementation libs.hilt.android
     annotationProcessor libs.hilt.android.compiler
@@ -28,4 +32,9 @@ dependencies {
     testImplementation libs.androidx.test.ext.junit
     testImplementation libs.androidx.work.testing
     testImplementation libs.mockito.core
+    testImplementation libs.mockwebserver
+    testImplementation libs.androidx.arch.core.testing
+    testImplementation libs.androidx.room.testing
+    testImplementation libs.androidx.room.runtime
+    testImplementation libs.gson
 }

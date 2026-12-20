@@ -65,6 +65,23 @@ public interface FeedDao {
     void updatePlaybackPreferences(long feedId, Float speed, Long skipIntro, Long skipOutro,
                                    Boolean skipSilence, Integer volumeBoost, long timestamp);
 
+    /**
+     * 更新每订阅自动下载设置。
+     *
+     * @param enabledAt 开启自动下载的时间戳；关闭时传 null
+     */
+    @Query("UPDATE feeds SET auto_download_enabled = :enabled, auto_download_limit = :limit,"
+            + " auto_download_enabled_at = :enabledAt, updated_at = :timestamp WHERE id = :feedId")
+    void updateAutoDownload(long feedId, boolean enabled, int limit, Long enabledAt, long timestamp);
+
+    /** 只更新自动下载保留条数。 */
+    @Query("UPDATE feeds SET auto_download_limit = :limit, updated_at = :timestamp WHERE id = :feedId")
+    void updateAutoDownloadLimit(long feedId, int limit, long timestamp);
+
+    /** 开启了自动下载的订阅。 */
+    @Query("SELECT * FROM feeds WHERE auto_download_enabled = 1 ORDER BY id ASC")
+    List<FeedEntity> getAutoDownloadEnabled();
+
     @Query("DELETE FROM feeds WHERE id = :feedId")
     int deleteById(long feedId);
 

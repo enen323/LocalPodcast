@@ -6,10 +6,12 @@ import androidx.lifecycle.ViewModel;
 
 import com.localpodcast.core.common.concurrent.TaskRunner;
 import com.localpodcast.core.common.event.Event;
+import com.localpodcast.core.model.DownloadGuard;
 import com.localpodcast.core.model.DownloadState;
 import com.localpodcast.core.model.Episode;
 import com.localpodcast.core.model.Feed;
 import com.localpodcast.core.model.PlaybackProgress;
+import com.localpodcast.core.model.repository.DownloadService;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.parser.shownotes.ShownotesCleaner;
@@ -27,6 +29,8 @@ public class EpisodeDetailViewModel extends ViewModel {
 
     private final EpisodeRepository repository;
     private final FeedRepository feedRepository;
+    private final DownloadService downloadService;
+    private final DownloadGuard downloadGuard;
     private final TaskRunner taskRunner;
 
     private final MutableLiveData<EpisodeDetailUiState> state = new MutableLiveData<>();
@@ -37,9 +41,12 @@ public class EpisodeDetailViewModel extends ViewModel {
 
     @Inject
     public EpisodeDetailViewModel(EpisodeRepository repository, FeedRepository feedRepository,
+                                  DownloadService downloadService, DownloadGuard downloadGuard,
                                   TaskRunner taskRunner) {
         this.repository = repository;
         this.feedRepository = feedRepository;
+        this.downloadService = downloadService;
+        this.downloadGuard = downloadGuard;
         this.taskRunner = taskRunner;
     }
 
@@ -84,6 +91,47 @@ public class EpisodeDetailViewModel extends ViewModel {
             repository.setFavorite(episodeId, favorite);
             state.postValue(buildState(episodeId));
         });
+    }
+
+    /**
+     * 下载操作：按当前下载状态执行下载、暂停、继续、取消、重试或删除。
+     */
+    public void toggleDownload() {
+        if (episodeId <= 0L) {
+            return;
+        }
+        EpisodeDetailUiState current = state.getValue();
+        DownloadState downloadState = current == null ? null : current.getDownloadState();
+        taskRunner.execute(() -> {
+            if (downloadState == null) {
+                downloadService.enqueue(episodeId);
+            } else {
+                switch (downloadState) {
+                    case QUEUED:
+                        downloadService.cancel(episodeId);
+                        break;
+                    case DOWNLOADING:
+                        downloadService.pause(episodeId);
+                        break;
+                    case PAUSED:
+                        downloadService.resume(episodeId);
+                        break;
+                    case FAILED:
+                        downloadService.retry(episodeId);
+                        break;
+                    case COMPLETED:
+                    default:
+                        downloadService.deleteDownload(episodeId);
+                        break;
+                }
+            }
+            state.postValue(buildState(episodeId));
+        });
+    }
+
+    /** 该剧集是否正在播放（删除下载前需要提示）。 */
+    public boolean isCurrentlyPlaying() {
+        return downloadGuard != null && downloadGuard.isCurrentlyPlaying(episodeId);
     }
 
     /**

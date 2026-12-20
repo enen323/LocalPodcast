@@ -73,6 +73,7 @@ public class EpisodeDetailFragment extends Fragment {
         binding.favoriteButton.setOnClickListener(v -> viewModel.toggleFavorite());
         binding.playButton.setOnClickListener(v -> playEpisode());
         binding.enqueueButton.setOnClickListener(v -> enqueueEpisode());
+        binding.downloadButton.setOnClickListener(v -> onDownloadClicked());
         viewModel.load(episodeId);
     }
 
@@ -101,6 +102,7 @@ public class EpisodeDetailFragment extends Fragment {
         binding.duration.setText(DurationText.formatLong(state.getDurationMs()));
         binding.size.setText(DurationText.formatSize(state.getSizeBytes()));
         binding.downloadState.setText(downloadLabel(state));
+        binding.downloadButton.setText(downloadActionLabel(state));
         binding.progress.setProgress(state.getProgressPercent());
         binding.progressText.setText(getString(R.string.feature_episodes_progress,
                 state.getProgressPercent()));
@@ -140,6 +142,43 @@ public class EpisodeDetailFragment extends Fragment {
             default:
                 return getString(R.string.feature_episodes_not_downloaded);
         }
+    }
+
+    /** 下载按钮文案：反映点击后将执行的动作。 */
+    private String downloadActionLabel(EpisodeDetailUiState state) {
+        DownloadState downloadState = state.getDownloadState();
+        if (downloadState == null) {
+            return getString(R.string.feature_episodes_download_action);
+        }
+        switch (downloadState) {
+            case QUEUED:
+                return getString(R.string.feature_episodes_download_cancel);
+            case DOWNLOADING:
+                return getString(R.string.feature_episodes_download_pause);
+            case PAUSED:
+                return getString(R.string.feature_episodes_download_resume);
+            case FAILED:
+                return getString(R.string.feature_episodes_download_retry);
+            case COMPLETED:
+            default:
+                return getString(R.string.feature_episodes_download_delete);
+        }
+    }
+
+    /** 下载操作：删除已完成的下载时若正在播放则先确认。 */
+    private void onDownloadClicked() {
+        EpisodeDetailUiState current = viewModel.getState().getValue();
+        if (current != null && current.isDownloaded() && viewModel.isCurrentlyPlaying()) {
+            new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.feature_episodes_delete_download_confirm_title)
+                    .setMessage(R.string.feature_episodes_delete_download_confirm_message)
+                    .setNegativeButton(R.string.feature_episodes_cancel, null)
+                    .setPositiveButton(R.string.feature_episodes_delete_download_confirm,
+                            (dialog, which) -> viewModel.toggleDownload())
+                    .show();
+            return;
+        }
+        viewModel.toggleDownload();
     }
 
     private String formatDate(Long published) {

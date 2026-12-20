@@ -98,6 +98,21 @@ class FakeFeedRepository implements FeedRepository {
     }
 
     @Override
+    public void updateAutoDownload(long feedId, boolean enabled, int limit) {
+        // 测试替身无需真实落库
+    }
+
+    @Override
+    public void updateAutoDownloadLimit(long feedId, int limit) {
+        // 测试替身无需真实落库
+    }
+
+    @Override
+    public void addRefreshListener(com.localpodcast.core.model.FeedRefreshListener listener) {
+        // 测试替身无需真实触发回调
+    }
+
+    @Override
     public void updatePlaybackPreferences(long feedId, PlaybackPreferences preferences) {
         playbackPreferences.put(feedId, preferences);
     }

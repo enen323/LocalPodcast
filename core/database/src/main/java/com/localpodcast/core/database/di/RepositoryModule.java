@@ -5,11 +5,14 @@ import com.localpodcast.core.common.concurrent.WriteQueue;
 import com.localpodcast.core.common.time.Clock;
 import com.localpodcast.core.database.AppDatabase;
 import com.localpodcast.core.database.repository.DataStoreSettingsRepository;
+import com.localpodcast.core.database.repository.DownloadRepositoryImpl;
 import com.localpodcast.core.database.repository.EpisodeRepositoryImpl;
 import com.localpodcast.core.database.repository.OpmlRepositoryImpl;
 import com.localpodcast.core.database.repository.PlaybackProgressRepositoryImpl;
 import com.localpodcast.core.database.repository.PlaybackQueueRepositoryImpl;
 import com.localpodcast.core.database.repository.SubscriptionRepository;
+import com.localpodcast.core.model.repository.DownloadRepository;
+import com.localpodcast.core.model.repository.DownloadSettingsRepository;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.OpmlRepository;
@@ -67,6 +70,14 @@ public final class RepositoryModule {
         return new EpisodeRepositoryImpl(database, writeQueue, clock);
     }
 
+    /** 下载任务仓库：下载状态、进度与配额统计的唯一事实来源。 */
+    @Provides
+    @Singleton
+    public static DownloadRepository provideDownloadRepository(AppDatabase database, WriteQueue writeQueue,
+                                                              Clock clock) {
+        return new DownloadRepositoryImpl(database, writeQueue, clock);
+    }
+
     @Provides
     @Singleton
     public static OpmlRepository provideOpmlRepository(AppDatabase database, FeedHttpClient httpClient,
@@ -77,6 +88,14 @@ public final class RepositoryModule {
     @Provides
     @Singleton
     public static SettingsRepository provideSettingsRepository(DataStore<Preferences> dataStore) {
+        return new DataStoreSettingsRepository(dataStore);
+    }
+
+    /** 下载相关设置：配额、自动清理策略与"仅 Wi-Fi"开关。 */
+    @Provides
+    @Singleton
+    public static DownloadSettingsRepository provideDownloadSettingsRepository(
+            DataStore<Preferences> dataStore) {
         return new DataStoreSettingsRepository(dataStore);
     }
 

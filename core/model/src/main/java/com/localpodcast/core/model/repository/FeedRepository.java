@@ -4,6 +4,7 @@ import androidx.lifecycle.LiveData;
 
 import com.localpodcast.core.model.Category;
 import com.localpodcast.core.model.Feed;
+import com.localpodcast.core.model.FeedRefreshListener;
 import com.localpodcast.core.model.FeedSummary;
 import com.localpodcast.core.model.PlaybackPreferences;
 import com.localpodcast.core.model.RefreshResult;
@@ -76,6 +77,28 @@ public interface FeedRepository {
      * 订阅下的剧集 id（取消订阅时用于取消相关下载任务）。
      */
     List<Long> getEpisodeIds(long feedId);
+
+    /**
+     * 更新订阅的自动下载设置。
+     *
+     * <p>开启时记录开启时间，只有该时间之后刷新新增的剧集才会被自动下载；
+     * 关闭时不再自动入队。
+     *
+     * @param feedId 订阅 id
+     * @param enabled 是否开启自动下载
+     * @param limit  自动下载保留的最近条数
+     */
+    void updateAutoDownload(long feedId, boolean enabled, int limit);
+
+    /**
+     * 更新订阅的自动下载保留条数（不改变开关状态与开启时间）。
+     */
+    void updateAutoDownloadLimit(long feedId, int limit);
+
+    /**
+     * 注册刷新完成回调（自动下载在刷新后触发评估）。
+     */
+    void addRefreshListener(FeedRefreshListener listener);
 
     /**
      * 观察订阅首页列表：订阅信息 + 未听数量 + 最近剧集时间。

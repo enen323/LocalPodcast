@@ -7,6 +7,7 @@ import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
 import androidx.room.Update;
 
+import com.localpodcast.core.database.entity.DownloadCandidateRow;
 import com.localpodcast.core.database.entity.EpisodeEntity;
 import com.localpodcast.core.database.entity.EpisodeListRow;
 import com.localpodcast.core.database.entity.FeedLatestEpisode;
@@ -155,6 +156,44 @@ public interface EpisodeDao {
     /** 订阅下的剧集 id（取消订阅时用于取消下载任务）。 */
     @Query("SELECT id FROM episodes WHERE feed_id = :feedId")
     List<Long> getIdsByFeed(long feedId);
+
+    // —— 下载相关查询 ——
+
+    /**
+     * 可下载的剧集 id：订阅下未下载完成、音频、具备媒体地址的剧集。
+     *
+     * @param feedId 订阅 id，0 表示全部订阅
+     */
+    @Query("SELECT e.id FROM episodes e"
+            + " WHERE e.in_feed = 1"
+            + " AND (:feedId = 0 OR e.feed_id = :feedId)"
+            + " AND e.media_kind = 'AUDIO'"
+            + " AND e.enclosure_url IS NOT NULL AND e.enclosure_url != ''"
+            + " AND NOT EXISTS (SELECT 1 FROM download_tasks d"
+            + "                 WHERE d.episode_id = e.id AND d.state = 'COMPLETED')"
+            + " ORDER BY e.published_at DESC, e.id DESC")
+    List<Long> getDownloadableEpisodeIds(long feedId);
+
+    /**
+     * 自动下载候选剧集：开启自动下载之后新增、音频、尚未下载的剧集。
+     *
+     * @param feedId 订阅 id
+     * @param since  开启自动下载的时间戳
+     */
+    @Query("SELECT e.id AS episode_id, e.feed_id AS feed_id, e.title AS title,"
+            + " e.published_at AS published_at, e.added_at AS added_at,"
+            + " e.media_kind AS media_kind, e.size_bytes AS size_bytes"
+            + " FROM episodes e"
+            + " WHERE e.feed_id = :feedId"
+            + " AND e.in_feed = 1"
+            + " AND e.added_at >= :since"
+            + " AND e.media_kind = 'AUDIO'"
+            + " AND e.enclosure_url IS NOT NULL AND e.enclosure_url != ''"
+            + " AND NOT EXISTS (SELECT 1 FROM download_tasks d"
+            + "                 WHERE d.episode_id = e.id"
+            + "                   AND d.state IN ('QUEUED','DOWNLOADING','PAUSED','COMPLETED'))"
+            + " ORDER BY e.published_at DESC, e.id DESC")
+    List<DownloadCandidateRow> getAutoDownloadCandidates(long feedId, long since);
 
     /** 订阅下已下载文件的本地路径（取消订阅时用于清理文件）。 */
     @Query("SELECT d.local_path FROM download_tasks d"

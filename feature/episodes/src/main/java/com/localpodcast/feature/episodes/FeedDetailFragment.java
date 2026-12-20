@@ -79,6 +79,10 @@ public class FeedDetailFragment extends EpisodeListFragment {
         binding.filterUnplayed.setOnClickListener(v -> viewModel.selectFilter(EpisodeFilter.UNPLAYED));
         binding.filterDownloaded.setOnClickListener(v -> viewModel.selectFilter(EpisodeFilter.DOWNLOADED));
         binding.filterFavorite.setOnClickListener(v -> viewModel.selectFilter(EpisodeFilter.FAVORITE));
+        binding.downloadAllButton.setOnClickListener(v -> viewModel.downloadAll());
+        binding.autoDownloadSwitch.setOnCheckedChangeListener((button, checked) ->
+                viewModel.setAutoDownloadEnabled(checked));
+        binding.autoDownloadLimitButton.setOnClickListener(v -> showAutoDownloadLimitDialog());
     }
 
     @Override
@@ -117,11 +121,26 @@ public class FeedDetailFragment extends EpisodeListFragment {
         binding.feedCategories.setText(feed.categories.isEmpty()
                 ? getString(R.string.feature_episodes_uncategorized)
                 : String.join(" / ", feed.categories));
+        if (binding.autoDownloadSwitch.isChecked() != feed.autoDownloadEnabled) {
+            binding.autoDownloadSwitch.setChecked(feed.autoDownloadEnabled);
+        }
+        binding.autoDownloadLimitButton.setText(String.valueOf(feed.autoDownloadLimit));
         Glide.with(binding.feedCover)
                 .load(feed.imageUrl)
                 .placeholder(R.drawable.ic_feed_placeholder)
                 .error(R.drawable.ic_feed_placeholder)
                 .into(binding.feedCover);
+    }
+
+    /** 选择自动下载保留的最近条数。 */
+    private void showAutoDownloadLimitDialog() {
+        CharSequence[] labels = {"1 条", "3 条", "5 条", "10 条"};
+        int[] values = {1, 3, 5, 10};
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.feature_episodes_auto_download)
+                .setItems(labels, (dialog, which) -> viewModel.setAutoDownloadLimit(values[which]))
+                .setNegativeButton(R.string.feature_episodes_cancel, null)
+                .show();
     }
 
     private void confirmUnsubscribe() {

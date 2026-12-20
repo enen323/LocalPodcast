@@ -2,20 +2,24 @@ package com.localpodcast.feature.settings;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
-import androidx.lifecycle.LiveData;
 
 import com.localpodcast.core.common.time.Clock;
+import com.localpodcast.core.model.DownloadSettings;
+import com.localpodcast.core.model.repository.DownloadService;
+import com.localpodcast.core.model.repository.DownloadSettingsRepository;
 
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 
 /**
- * 设置页 ViewModel 占位实现的单元测试。
- *
- * <p>验证 ViewModel 可以在不启动 Activity 的情况下被直接构造与断言，
- * 且依赖的 {@link Clock} 可被替换为固定时钟。
+ * 设置页 ViewModel 单测：下载配额、自动清理策略与"仅 Wi-Fi"开关的读写与持久化。
  */
 public class SettingsViewModelTest {
 
@@ -24,23 +28,161 @@ public class SettingsViewModelTest {
     @Rule
     public InstantTaskExecutorRule instantTaskExecutorRule = new InstantTaskExecutorRule();
 
+    private FakeSettingsRepository settings;
+    private DownloadService downloadService;
+    private SettingsViewModel viewModel;
+
+    @Before
+    public void setUp() {
+        settings = new FakeSettingsRepository();
+        downloadService = mock(DownloadService.class);
+        viewModel = new SettingsViewModel(settings, downloadService, Runnable::run, fixedClock());
+    }
+
     @Test
     public void loadingStartsDisabled() {
-        SettingsViewModel viewModel = new SettingsViewModel(fixedClock());
-
-        LiveData<Boolean> loading = viewModel.getLoading();
-
-        assertFalse(Boolean.TRUE.equals(loading.getValue()));
+        assertFalse(Boolean.TRUE.equals(viewModel.getLoading().getValue()));
     }
 
     @Test
     public void refreshedAtComesFromInjectedClock() {
-        SettingsViewModel viewModel = new SettingsViewModel(fixedClock());
-
         assertEquals(Long.valueOf(FIXED_NOW), viewModel.getRefreshedAt().getValue());
+    }
+
+    @Test
+    public void quotaIsReadFromTheRepository() {
+        settings.quotaBytes = 500L * 1024L * 1024L;
+
+        viewModel.reload();
+
+        SettingsUiState state = viewModel.getState().getValue();
+        assertNotNull(state);
+        assertEquals(500L * 1024L * 1024L, state.getQuotaBytes());
+    }
+
+    @Test
+    public void changingQuotaDelegatesToDownloadServiceSoEvictionRuns() {
+        viewModel.setQuotaBytes(2L * 1024L * 1024L * 1024L);
+
+        verify(downloadService).setQuotaBytes(2L * 1024L * 1024L * 1024L);
+    }
+
+    @Test
+    public void autoCleanupSwitchIsPersisted() {
+        viewModel.setAutoCleanupEnabled(true);
+
+        assertTrue(settings.autoCleanupEnabled);
+    }
+
+    @Test
+    public void keepUnplayedCountIsPersisted() {
+        viewModel.setKeepUnplayedCount(5);
+
+        assertEquals(5, settings.keepUnplayed);
+    }
+
+    @Test
+    public void deleteAfterDaysIsPersisted() {
+        viewModel.setDeleteAfterDays(14);
+
+        assertEquals(14, settings.deleteAfterDays);
+    }
+
+    @Test
+    public void wifiOnlySwitchIsPersisted() {
+        viewModel.setAutoDownloadWifiOnly(false);
+
+        assertFalse(settings.wifiOnly);
+    }
+
+    @Test
+    public void stateReflectsTheStoredSettings() {
+        settings.autoCleanupEnabled = true;
+        settings.keepUnplayed = 5;
+        settings.deleteAfterDays = 14;
+        settings.wifiOnly = false;
+
+        viewModel.reload();
+
+        SettingsUiState state = viewModel.getState().getValue();
+        assertNotNull(state);
+        assertTrue(state.isAutoCleanupEnabled());
+        assertEquals(5, state.getKeepUnplayedCount());
+        assertEquals(14, state.getDeleteAfterDays());
+        assertFalse(state.isAutoDownloadWifiOnly());
+    }
+
+    @Test
+    public void quotaPresetsCoverTheRequiredOptions() {
+        assertEquals(4, SettingsViewModel.QUOTA_PRESETS.length);
+        assertEquals(500L * 1024L * 1024L, SettingsViewModel.QUOTA_PRESETS[0]);
+        assertEquals(1L * 1024L * 1024L * 1024L, SettingsViewModel.QUOTA_PRESETS[1]);
+        assertEquals(2L * 1024L * 1024L * 1024L, SettingsViewModel.QUOTA_PRESETS[2]);
+        assertEquals(5L * 1024L * 1024L * 1024L, SettingsViewModel.QUOTA_PRESETS[3]);
+        assertEquals(DownloadSettings.DEFAULT_QUOTA_BYTES, SettingsViewModel.defaultQuotaBytes());
     }
 
     private static Clock fixedClock() {
         return () -> FIXED_NOW;
+    }
+
+    /** 设置仓库替身。 */
+    private static final class FakeSettingsRepository implements DownloadSettingsRepository {
+
+        long quotaBytes = DownloadSettings.DEFAULT_QUOTA_BYTES;
+        boolean autoCleanupEnabled;
+        int keepUnplayed = DownloadSettings.DEFAULT_KEEP_UNPLAYED;
+        int deleteAfterDays = DownloadSettings.DEFAULT_DELETE_AFTER_DAYS;
+        boolean wifiOnly = true;
+
+        @Override
+        public long getDownloadQuotaBytes() {
+            return quotaBytes;
+        }
+
+        @Override
+        public void setDownloadQuotaBytes(long bytes) {
+            quotaBytes = bytes;
+        }
+
+        @Override
+        public boolean isAutoCleanupEnabled() {
+            return autoCleanupEnabled;
+        }
+
+        @Override
+        public void setAutoCleanupEnabled(boolean enabled) {
+            autoCleanupEnabled = enabled;
+        }
+
+        @Override
+        public int getAutoCleanupKeepUnplayed() {
+            return keepUnplayed;
+        }
+
+        @Override
+        public void setAutoCleanupKeepUnplayed(int count) {
+            keepUnplayed = count;
+        }
+
+        @Override
+        public int getAutoCleanupDeleteAfterDays() {
+            return deleteAfterDays;
+        }
+
+        @Override
+        public void setAutoCleanupDeleteAfterDays(int days) {
+            deleteAfterDays = days;
+        }
+
+        @Override
+        public boolean isAutoDownloadWifiOnly() {
+            return wifiOnly;
+        }
+
+        @Override
+        public void setAutoDownloadWifiOnly(boolean wifiOnly) {
+            this.wifiOnly = wifiOnly;
+        }
     }
 }

@@ -6,10 +6,12 @@ import androidx.datastore.preferences.core.MutablePreferences;
 import androidx.datastore.preferences.core.Preferences;
 import androidx.datastore.preferences.core.PreferencesKeys;
 
+import com.localpodcast.core.model.DownloadSettings;
 import com.localpodcast.core.model.PlaybackEnhancements;
 import com.localpodcast.core.model.PlaybackSpeed;
 import com.localpodcast.core.model.RefreshInterval;
 import com.localpodcast.core.model.SleepTimerOption;
+import com.localpodcast.core.model.repository.DownloadSettingsRepository;
 import com.localpodcast.core.model.repository.PlaybackSettingsRepository;
 import com.localpodcast.core.model.repository.SettingsRepository;
 
@@ -18,7 +20,8 @@ import com.localpodcast.core.model.repository.SettingsRepository;
  *
  * <p>使用 Java 友好的 ListenableFuture 适配（{@code datastore-guava}）读写设置项。
  */
-public final class DataStoreSettingsRepository implements SettingsRepository, PlaybackSettingsRepository {
+public final class DataStoreSettingsRepository implements SettingsRepository, PlaybackSettingsRepository,
+        DownloadSettingsRepository {
 
     /** 后台自动刷新间隔（小时）。 */
     public static final Preferences.Key<Integer> KEY_REFRESH_INTERVAL_HOURS =
@@ -79,6 +82,115 @@ public final class DataStoreSettingsRepository implements SettingsRepository, Pl
             store.updateDataAsync(preferences -> {
                 MutablePreferences mutable = preferences.toMutablePreferences();
                 mutable.set(KEY_REFRESH_INTERVAL_HOURS, target.getHours());
+                return mutable;
+            }).get();
+        } catch (Exception ignored) {
+            // 设置写入失败时保持旧值
+        }
+    }
+
+    // ---------------------------------------------------------- 下载设置
+
+    /** 下载配额（字节）。 */
+    public static final Preferences.Key<Long> KEY_DOWNLOAD_QUOTA_BYTES =
+            PreferencesKeys.longKey("download_quota_bytes");
+
+    /** 是否开启自动清理。 */
+    public static final Preferences.Key<Boolean> KEY_AUTO_CLEANUP_ENABLED =
+            PreferencesKeys.booleanKey("download_auto_cleanup_enabled");
+
+    /** 自动清理保留的最近未听条数。 */
+    public static final Preferences.Key<Integer> KEY_AUTO_CLEANUP_KEEP_UNPLAYED =
+            PreferencesKeys.intKey("download_auto_cleanup_keep_unplayed");
+
+    /** 自动清理的已播完超期天数。 */
+    public static final Preferences.Key<Integer> KEY_AUTO_CLEANUP_DELETE_AFTER_DAYS =
+            PreferencesKeys.intKey("download_auto_cleanup_delete_after_days");
+
+    /** 自动下载是否仅在 Wi-Fi 下执行。 */
+    public static final Preferences.Key<Boolean> KEY_AUTO_DOWNLOAD_WIFI_ONLY =
+            PreferencesKeys.booleanKey("download_auto_download_wifi_only");
+
+    @Override
+    public long getDownloadQuotaBytes() {
+        Long value = read(KEY_DOWNLOAD_QUOTA_BYTES);
+        if (value == null || value < DownloadSettings.MIN_QUOTA_BYTES) {
+            return DownloadSettings.DEFAULT_QUOTA_BYTES;
+        }
+        return value;
+    }
+
+    @Override
+    public void setDownloadQuotaBytes(long bytes) {
+        long target = Math.max(DownloadSettings.MIN_QUOTA_BYTES, bytes);
+        write(KEY_DOWNLOAD_QUOTA_BYTES, target);
+    }
+
+    @Override
+    public boolean isAutoCleanupEnabled() {
+        Boolean value = read(KEY_AUTO_CLEANUP_ENABLED);
+        return value != null && value;
+    }
+
+    @Override
+    public void setAutoCleanupEnabled(boolean enabled) {
+        write(KEY_AUTO_CLEANUP_ENABLED, enabled);
+    }
+
+    @Override
+    public int getAutoCleanupKeepUnplayed() {
+        Integer value = read(KEY_AUTO_CLEANUP_KEEP_UNPLAYED);
+        if (value == null || value < 0) {
+            return DownloadSettings.DEFAULT_KEEP_UNPLAYED;
+        }
+        return value;
+    }
+
+    @Override
+    public void setAutoCleanupKeepUnplayed(int count) {
+        write(KEY_AUTO_CLEANUP_KEEP_UNPLAYED, Math.max(0, count));
+    }
+
+    @Override
+    public int getAutoCleanupDeleteAfterDays() {
+        Integer value = read(KEY_AUTO_CLEANUP_DELETE_AFTER_DAYS);
+        if (value == null || value < 0) {
+            return DownloadSettings.DEFAULT_DELETE_AFTER_DAYS;
+        }
+        return value;
+    }
+
+    @Override
+    public void setAutoCleanupDeleteAfterDays(int days) {
+        write(KEY_AUTO_CLEANUP_DELETE_AFTER_DAYS, Math.max(0, days));
+    }
+
+    @Override
+    public boolean isAutoDownloadWifiOnly() {
+        Boolean value = read(KEY_AUTO_DOWNLOAD_WIFI_ONLY);
+        return value == null || value;
+    }
+
+    @Override
+    public void setAutoDownloadWifiOnly(boolean wifiOnly) {
+        write(KEY_AUTO_DOWNLOAD_WIFI_ONLY, wifiOnly);
+    }
+
+    /** 读取单个设置项；失败时返回 null。 */
+    private <T> T read(Preferences.Key<T> key) {
+        try {
+            return store.getDataAsync().get().get(key);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 写入单个设置项；失败时保持旧值。 */
+    private <T> void write(Preferences.Key<T> key, T value) {
+        try {
+            store.updateDataAsync(preferences -> {
+                MutablePreferences mutable = preferences.toMutablePreferences();
+                mutable.set(key, value);
                 return mutable;
             }).get();
         } catch (Exception ignored) {

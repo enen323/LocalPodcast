@@ -1,6 +1,7 @@
 package com.localpodcast.core.playback.di;
 
 import com.localpodcast.core.common.concurrent.TaskRunner;
+import com.localpodcast.core.model.DownloadGuard;
 import com.localpodcast.core.common.time.Clock;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
@@ -13,6 +14,7 @@ import com.localpodcast.core.playback.HandlerScheduler;
 import com.localpodcast.core.playback.MainThreadExecutor;
 import com.localpodcast.core.playback.OkHttpTextFetcher;
 import com.localpodcast.core.playback.PlaybackController;
+import com.localpodcast.core.playback.PlaybackDownloadGuard;
 import com.localpodcast.core.playback.PlaybackServiceLauncher;
 import com.localpodcast.core.playback.PlaybackServiceStarter;
 import com.localpodcast.core.playback.TextFetcher;
@@ -82,5 +84,12 @@ public final class PlaybackModule {
                 episodeRepository, feedRepository, clock, taskRunner,
                 new MainThreadExecutor(), new HandlerScheduler(), textFetcher, serviceStarter,
                 audioFocusRequester);
+    }
+
+    /** 下载守卫：播放层向下载层提供"正在播放"信息与本地文件删除后的切换处理。 */
+    @Provides
+    @Singleton
+    public static DownloadGuard provideDownloadGuard(PlaybackController controller) {
+        return new PlaybackDownloadGuard(controller);
     }
 }

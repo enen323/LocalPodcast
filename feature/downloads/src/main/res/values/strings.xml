@@ -1,4 +1,29 @@
 <resources>
     <string name="feature_downloads_title">下载</string>
     <string name="feature_downloads_message">下载队列、并发控制、暂停继续与自动清理功能尚未接入。</string>
+    <string name="feature_downloads_empty">还没有下载任务</string>
+    <string name="feature_downloads_adjust_quota">调整配额</string>
+    <string name="feature_downloads_usage_format">已用 %1$s / 配额 %2$s</string>
+    <string name="feature_downloads_size_format">%1$s / %2$s</string>
+    <string name="feature_downloads_state_queued">排队中</string>
+    <string name="feature_downloads_state_downloading">下载中</string>
+    <string name="feature_downloads_state_paused">已暂停</string>
+    <string name="feature_downloads_state_failed">下载失败</string>
+    <string name="feature_downloads_state_failed_reason">下载失败：%1$s</string>
+    <string name="feature_downloads_state_completed">已下载</string>
+    <string name="feature_downloads_action_pause">暂停</string>
+    <string name="feature_downloads_action_resume">继续</string>
+    <string name="feature_downloads_action_cancel">取消</string>
+    <string name="feature_downloads_action_retry">重试</string>
+    <string name="feature_downloads_action_delete">删除</string>
+    <string name="feature_downloads_filter_all">全部</string>
+    <string name="feature_downloads_filter_downloading">下载中</string>
+    <string name="feature_downloads_filter_queued">排队</string>
+    <string name="feature_downloads_filter_paused">暂停</string>
+    <string name="feature_downloads_filter_completed">已完成</string>
+    <string name="feature_downloads_filter_failed">失败</string>
+    <string name="feature_downloads_delete_confirm_title">删除下载</string>
+    <string name="feature_downloads_delete_confirm_message">该剧集正在播放，删除下载后将切换为在线播放，确定删除吗？</string>
+    <string name="feature_downloads_delete_confirm">确定删除</string>
+    <string name="feature_downloads_cancel">取消</string>
 </resources>

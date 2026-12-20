@@ -25,7 +25,8 @@ import com.localpodcast.core.database.entity.QueueItemEntity;
  * 应用数据库：订阅、剧集、播放进度、队列、下载任务、收听会话与通用元数据。
  *
  * <p>schema JSON 导出到 {@code core/database/schemas} 并随仓库提交；
- * 版本 1 为基础结构，版本 2 追加每订阅偏好与收藏字段（见 {@link Migrations#MIGRATION_1_2}）。
+ * 版本 1 为基础结构，版本 2 追加每订阅偏好与收藏字段（见 {@link Migrations#MIGRATION_1_2}），
+ * 版本 3 追加自动下载开启时间戳（见 {@link Migrations#MIGRATION_2_3}）。
  */
 @Database(
         entities = {
@@ -38,7 +39,7 @@ import com.localpodcast.core.database.entity.QueueItemEntity;
                 ListeningSessionEntity.class,
                 AppMetaEntity.class
         },
-        version = 2,
+        version = 3,
         exportSchema = true)
 @TypeConverters({DatabaseConverters.class})
 public abstract class AppDatabase extends RoomDatabase {

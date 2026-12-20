@@ -35,7 +35,7 @@ public class EpisodeDetailViewModelTest {
     @Before
     public void setUp() {
         repository = new FakeEpisodeRepository();
-        viewModel = new EpisodeDetailViewModel(repository, null, Runnable::run);
+        viewModel = new EpisodeDetailViewModel(repository, null, null, null, Runnable::run);
     }
 
     @Test

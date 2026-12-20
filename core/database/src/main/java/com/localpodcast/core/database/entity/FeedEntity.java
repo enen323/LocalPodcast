@@ -20,18 +20,23 @@ public class FeedEntity {
     @ColumnInfo(name = "url")
     public String url = "";
 
+    /** 订阅标题。 */
     @ColumnInfo(name = "title")
     public String title;
 
+    /** 站点主页地址。 */
     @ColumnInfo(name = "site_url")
     public String siteUrl;
 
+    /** 订阅简介。 */
     @ColumnInfo(name = "description")
     public String description;
 
+    /** 封面图地址。 */
     @ColumnInfo(name = "image_url")
     public String imageUrl;
 
+    /** 作者。 */
     @ColumnInfo(name = "author")
     public String author;
 
@@ -43,9 +48,11 @@ public class FeedEntity {
     @ColumnInfo(name = "last_modified")
     public String lastModified;
 
+    /** 上次抓取时间。 */
     @ColumnInfo(name = "last_fetched_at")
     public Long lastFetchedAt;
 
+    /** 上次成功时间。 */
     @ColumnInfo(name = "last_success_at")
     public Long lastSuccessAt;
 
@@ -53,6 +60,7 @@ public class FeedEntity {
     @ColumnInfo(name = "last_error")
     public String lastError;
 
+    /** 列表排序值。 */
     @ColumnInfo(name = "sort_order")
     public int sortOrder;
 
@@ -67,6 +75,10 @@ public class FeedEntity {
     /** 自动下载保留的最近未播条数。 */
     @ColumnInfo(name = "auto_download_limit", defaultValue = "3")
     public int autoDownloadLimit = 3;
+
+    /** 开启自动下载的时间戳：只有该时间之后新增的剧集才会被自动下载。 */
+    @ColumnInfo(name = "auto_download_enabled_at")
+    public Long autoDownloadEnabledAt;
 
     /** 已播完剧集的下载保留天数。 */
     @ColumnInfo(name = "auto_delete_after_days", defaultValue = "7")
@@ -92,9 +104,11 @@ public class FeedEntity {
     @ColumnInfo(name = "volume_boost_override")
     public Integer volumeBoostOverride;
 
+    /** 订阅时间。 */
     @ColumnInfo(name = "subscribed_at")
     public long subscribedAt;
 
+    /** 最后更新时间。 */
     @ColumnInfo(name = "updated_at")
     public long updatedAt;
 }

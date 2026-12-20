@@ -32,7 +32,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 
 /**
- * 数据库迁移单测：1 → 2 迁移后既有数据不丢失（DB-01）。
+ * 数据库迁移单测：1 → 2 → 3 迁移后既有数据不丢失（DB-01）。
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
@@ -57,19 +57,19 @@ public class MigrationTest {
     public void exportedSchemaFilesExist() {
         assertNotNull(schemaFile(1));
         assertNotNull(schemaFile(2));
+        assertNotNull(schemaFile(3));
     }
 
     @Test
-    public void migrationFrom1To2KeepsExistingData() {
+    public void migrationFrom1To3KeepsExistingData() {
         JsonObject schema = readSchema(1);
-        String identityHash = schema.getAsJsonObject("database").get("identityHash").getAsString();
 
         File databaseFile = context.getDatabasePath(DB_NAME);
-        createVersion1Database(databaseFile, schema);
+        createVersionDatabase(databaseFile, schema, 1);
         seedVersion1Data(databaseFile);
 
         AppDatabase database = Room.databaseBuilder(context, AppDatabase.class, DB_NAME)
-                .addMigrations(Migrations.MIGRATION_1_2)
+                .addMigrations(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3)
                 .allowMainThreadQueries()
                 .build();
         try {
@@ -94,10 +94,13 @@ public class MigrationTest {
             database.episodeDao().updateFavorite(episodeId, true, 1_000L);
             assertTrue(database.episodeDao().findById(episodeId).favorite);
 
-            // identity hash 已更新为版本 2
+            // 新增的自动下载开启时间戳字段可用
+            assertEquals(null, feed.autoDownloadEnabledAt);
+
+            // identity hash 已更新为版本 3
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(2).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(3).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -105,8 +108,44 @@ public class MigrationTest {
         }
     }
 
-    /** 用导出的版本 1 schema 手工建库并写入数据。 */
-    private void createVersion1Database(File file, JsonObject schema) {
+    /**
+     * 版本 2 → 3：新增自动下载开启时间戳字段，既有数据不丢失。
+     */
+    @Test
+    public void migrationFrom2To3AddsAutoDownloadEnabledAt() {
+        JsonObject schema = readSchema(2);
+        File databaseFile = context.getDatabasePath(DB_NAME);
+        createVersionDatabase(databaseFile, schema, 2);
+        seedVersion1Data(databaseFile);
+
+        AppDatabase database = Room.databaseBuilder(context, AppDatabase.class, DB_NAME)
+                .addMigrations(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3)
+                .allowMainThreadQueries()
+                .build();
+        try {
+            SupportSQLiteDatabase sqlite = database.getOpenHelper().getWritableDatabase();
+            FeedEntity feed = database.feedDao().findByUrl("https://example.com/feed.xml");
+            assertNotNull(feed);
+            assertEquals("旧订阅", feed.title);
+            assertEquals(null, feed.autoDownloadEnabledAt);
+
+            // 新字段可写入
+            database.feedDao().updateAutoDownload(feed.id, true, 5, 1234L, 2000L);
+            assertEquals(Long.valueOf(1234L),
+                    database.feedDao().findById(feed.id).autoDownloadEnabledAt);
+
+            try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals(readSchema(3).getAsJsonObject("database").get("identityHash").getAsString(),
+                        cursor.getString(0));
+            }
+        } finally {
+            database.close();
+        }
+    }
+
+    /** 用导出的 schema 手工建库。 */
+    private void createVersionDatabase(File file, JsonObject schema, int version) {
         file.getParentFile().mkdirs();
         SQLiteDatabase sqlite = SQLiteDatabase.openOrCreateDatabase(file, null);
         try {
@@ -129,7 +168,7 @@ public class MigrationTest {
                     + " (id INTEGER PRIMARY KEY,identity_hash TEXT)");
             sqlite.execSQL("INSERT OR REPLACE INTO room_master_table (id, identity_hash) VALUES (42, ?)",
                     new Object[]{schema.getAsJsonObject("database").get("identityHash").getAsString()});
-            sqlite.execSQL("PRAGMA user_version = 1");
+            sqlite.execSQL("PRAGMA user_version = " + version);
         } finally {
             sqlite.close();
         }

@@ -653,6 +653,21 @@ public final class PlaybackController {
     }
 
     /**
+     * 重新装载当前剧集。
+     *
+     * <p>本地下载文件被删除后调用：播放源重新解析，自动回落到在线流播放，
+     * 播放位置保持不变。
+     */
+    public void reloadCurrentEpisode() {
+        if (currentEpisodeId <= 0L) {
+            return;
+        }
+        long position = gateway == null ? 0L : gateway.getPositionMs();
+        boolean playing = gateway != null && gateway.isPlaying();
+        loadAndApply(currentEpisodeId, position, playing);
+    }
+
+    /**
      * 立即保存当前进度（暂停、跳转、停止、服务销毁时调用）。
      *
      * <p>会在主线程同步执行，调用方需位于主线程。

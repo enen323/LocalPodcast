@@ -10,6 +10,7 @@ import com.localpodcast.core.model.EpisodeItem;
 import com.localpodcast.core.model.EpisodeQuery;
 import com.localpodcast.core.model.Feed;
 import com.localpodcast.core.model.RefreshResult;
+import com.localpodcast.core.model.repository.DownloadService;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
 
@@ -25,6 +26,7 @@ public class FeedDetailViewModel extends PagedEpisodeViewModel {
 
     private final EpisodeRepository repository;
     private final FeedRepository feedRepository;
+    private final DownloadService downloadService;
     private final MutableLiveData<Feed> feed = new MutableLiveData<>();
     private final MutableLiveData<Event<String>> messages = new MutableLiveData<>();
     private final MutableLiveData<Boolean> refreshing = new MutableLiveData<>(Boolean.FALSE);
@@ -32,10 +34,11 @@ public class FeedDetailViewModel extends PagedEpisodeViewModel {
 
     @Inject
     public FeedDetailViewModel(EpisodeRepository repository, FeedRepository feedRepository,
-                               TaskRunner taskRunner) {
+                               DownloadService downloadService, TaskRunner taskRunner) {
         super(repository, taskRunner, null);
         this.repository = repository;
         this.feedRepository = feedRepository;
+        this.downloadService = downloadService;
     }
 
     /**
@@ -113,6 +116,48 @@ public class FeedDetailViewModel extends PagedEpisodeViewModel {
         taskRunner.execute(() -> {
             feedRepository.unsubscribe(feedId);
             unsubscribed.postValue(new Event<>(feedId));
+        });
+    }
+
+    /**
+     * 下载该订阅下全部未下载的剧集。
+     */
+    public void downloadAll() {
+        long feedId = getFeedId();
+        if (feedId <= 0L) {
+            return;
+        }
+        taskRunner.execute(() -> downloadService.enqueueAll(feedId));
+        messages.postValue(new Event<>("已加入下载队列"));
+    }
+
+    /**
+     * 开关该订阅的自动下载。
+     */
+    public void setAutoDownloadEnabled(boolean enabled) {
+        long feedId = getFeedId();
+        if (feedId <= 0L) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            Feed current = feedRepository.findFeedById(feedId);
+            int limit = current == null ? 3 : current.autoDownloadLimit;
+            feedRepository.updateAutoDownload(feedId, enabled, limit);
+            feed.postValue(feedRepository.findFeedById(feedId));
+        });
+    }
+
+    /**
+     * 设置自动下载保留的最近条数。
+     */
+    public void setAutoDownloadLimit(int limit) {
+        long feedId = getFeedId();
+        if (feedId <= 0L) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            feedRepository.updateAutoDownloadLimit(feedId, limit);
+            feed.postValue(feedRepository.findFeedById(feedId));
         });
     }
 

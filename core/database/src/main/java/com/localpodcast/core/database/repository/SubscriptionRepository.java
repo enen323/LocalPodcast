@@ -20,6 +20,7 @@ import com.localpodcast.core.database.mapper.DomainMappers;
 import com.localpodcast.core.model.Category;
 import com.localpodcast.core.model.Episode;
 import com.localpodcast.core.model.Feed;
+import com.localpodcast.core.model.FeedRefreshListener;
 import com.localpodcast.core.model.FeedSummary;
 import com.localpodcast.core.model.FetchResult;
 import com.localpodcast.core.model.ParseResult;
@@ -57,6 +58,10 @@ public final class SubscriptionRepository implements FeedRepository {
 
     /** 同一订阅的并发刷新只执行一次（单飞）。 */
     private final SingleFlight<Long, RefreshResult> refreshFlights = new SingleFlight<>();
+
+    /** 刷新完成回调（自动下载在刷新后触发评估）。 */
+    private final java.util.concurrent.CopyOnWriteArrayList<FeedRefreshListener> refreshListeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private final FeedListLiveData feeds;
     private final MediatorLiveData<List<Category>> categories = new MediatorLiveData<>();
@@ -234,6 +239,26 @@ public final class SubscriptionRepository implements FeedRepository {
     }
 
     @Override
+    public void updateAutoDownload(long feedId, boolean enabled, int limit) {
+        long now = clock.nowMillis();
+        Long enabledAt = enabled ? now : null;
+        write(() -> feedDao.updateAutoDownload(feedId, enabled, limit, enabledAt, now));
+    }
+
+    @Override
+    public void updateAutoDownloadLimit(long feedId, int limit) {
+        long now = clock.nowMillis();
+        write(() -> feedDao.updateAutoDownloadLimit(feedId, limit, now));
+    }
+
+    @Override
+    public void addRefreshListener(FeedRefreshListener listener) {
+        if (listener != null) {
+            refreshListeners.add(listener);
+        }
+    }
+
+    @Override
     public RefreshResult refreshFeed(long feedId) {
         try {
             return refreshFlights.run(feedId, () -> doRefreshFeed(feedId));
@@ -274,6 +299,7 @@ public final class SubscriptionRepository implements FeedRepository {
             int missing = markMissing(feedId, parsed.getEpisodes(), now);
             return new RefreshCounts(added, parsed.getEpisodes().size() - added, missing);
         }));
+        notifyRefreshed(feedId);
         return RefreshResult.updated(fetch.getHttpCode(), counts.added, counts.updated, counts.missing,
                 parsed.getSkippedItems().size());
     }
@@ -314,6 +340,21 @@ public final class SubscriptionRepository implements FeedRepository {
     }
 
     // -------------------------------------------------------------- 内部实现
+
+    /**
+     * 通知刷新完成回调。
+     *
+     * <p>回调在写队列之外触发，避免回调方再次写库时与当前写事务互相等待。
+     */
+    private void notifyRefreshed(long feedId) {
+        for (FeedRefreshListener listener : refreshListeners) {
+            try {
+                listener.onFeedRefreshed(feedId);
+            } catch (RuntimeException ignored) {
+                // 单个回调失败不影响刷新结果
+            }
+        }
+    }
 
     private long insertFailedFeed(String url, String error, long now) {
         FeedEntity entity = new FeedEntity();

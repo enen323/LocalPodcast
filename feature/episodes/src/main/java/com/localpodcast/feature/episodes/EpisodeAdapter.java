@@ -33,6 +33,9 @@ public class EpisodeAdapter extends ListAdapter<EpisodeItem, EpisodeAdapter.Epis
 
         /** 立即播放该剧集。 */
         void onPlayClicked(EpisodeItem item);
+
+        /** 下载操作：按当前状态执行下载、暂停、继续、取消、重试或删除。 */
+        void onDownloadClicked(EpisodeItem item);
     }
 
     private final Listener listener;
@@ -105,6 +108,9 @@ public class EpisodeAdapter extends ListAdapter<EpisodeItem, EpisodeAdapter.Epis
                     ? R.drawable.ic_favorite : R.drawable.ic_favorite_border);
             binding.favorite.setOnClickListener(view -> listener.onFavoriteToggled(item));
             binding.play.setOnClickListener(view -> listener.onPlayClicked(item));
+            binding.download.setImageResource(item.isDownloaded()
+                    ? R.drawable.ic_download_done : R.drawable.ic_download);
+            binding.download.setOnClickListener(view -> listener.onDownloadClicked(item));
             binding.getRoot().setOnClickListener(view -> listener.onEpisodeClicked(item));
         }
 

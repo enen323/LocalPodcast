@@ -60,6 +60,9 @@ public class Feed {
     /** 自动下载保留的最近未播条数。 */
     public int autoDownloadLimit = 3;
 
+    /** 开启自动下载的时间戳：只有该时间之后新增的剧集才会被自动下载。 */
+    public Long autoDownloadEnabledAt;
+
     /** 已播完剧集的下载保留天数，0 表示不按天数清理。 */
     public int autoDeleteAfterDays = 7;
 

@@ -37,6 +37,7 @@ public final class DomainMappers {
         feed.keepUpdated = entity.keepUpdated;
         feed.autoDownloadEnabled = entity.autoDownloadEnabled;
         feed.autoDownloadLimit = entity.autoDownloadLimit;
+        feed.autoDownloadEnabledAt = entity.autoDownloadEnabledAt;
         feed.autoDeleteAfterDays = entity.autoDeleteAfterDays;
         feed.playbackSpeedOverride = entity.playbackSpeedOverride;
         feed.skipIntroMs = entity.skipIntroMs;
