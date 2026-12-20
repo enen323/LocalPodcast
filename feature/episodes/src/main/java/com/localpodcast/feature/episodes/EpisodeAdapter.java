@@ -30,6 +30,9 @@ public class EpisodeAdapter extends ListAdapter<EpisodeItem, EpisodeAdapter.Epis
 
         /** 收藏 / 取消收藏。 */
         void onFavoriteToggled(EpisodeItem item);
+
+        /** 立即播放该剧集。 */
+        void onPlayClicked(EpisodeItem item);
     }
 
     private final Listener listener;
@@ -101,6 +104,7 @@ public class EpisodeAdapter extends ListAdapter<EpisodeItem, EpisodeAdapter.Epis
             binding.favorite.setImageResource(item.isFavorite()
                     ? R.drawable.ic_favorite : R.drawable.ic_favorite_border);
             binding.favorite.setOnClickListener(view -> listener.onFavoriteToggled(item));
+            binding.play.setOnClickListener(view -> listener.onPlayClicked(item));
             binding.getRoot().setOnClickListener(view -> listener.onEpisodeClicked(item));
         }
 

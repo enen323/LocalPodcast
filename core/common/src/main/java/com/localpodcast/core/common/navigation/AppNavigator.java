@@ -22,6 +22,25 @@ public interface AppNavigator {
     /** 打开播放器（可带播放位置，单位毫秒）。 */
     void openPlayer(long episodeId, long positionMs);
 
+    /** 打开播放队列页。 */
+    void openQueue();
+
+    /**
+     * 立即播放某个剧集：替换队列并播放。
+     *
+     * <p>播放需要启动播放服务，因此由宿主应用统一发起。
+     *
+     * @param episodeId 剧集 id
+     */
+    void playEpisode(long episodeId);
+
+    /**
+     * 把剧集加入播放队列末尾。
+     *
+     * @param episodeId 剧集 id
+     */
+    void enqueueEpisode(long episodeId);
+
     /** 打开设置页。 */
     void openSettings();
 }

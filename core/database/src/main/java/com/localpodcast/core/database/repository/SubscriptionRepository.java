@@ -23,6 +23,7 @@ import com.localpodcast.core.model.Feed;
 import com.localpodcast.core.model.FeedSummary;
 import com.localpodcast.core.model.FetchResult;
 import com.localpodcast.core.model.ParseResult;
+import com.localpodcast.core.model.PlaybackPreferences;
 import com.localpodcast.core.model.RefreshResult;
 import com.localpodcast.core.model.SubscriptionResult;
 import com.localpodcast.core.model.repository.FeedRepository;
@@ -206,6 +207,30 @@ public final class SubscriptionRepository implements FeedRepository {
     public void setKeepUpdated(long feedId, boolean keepUpdated) {
         long now = clock.nowMillis();
         write(() -> feedDao.updateKeepUpdated(feedId, keepUpdated, now));
+    }
+
+    @Override
+    public void updatePlaybackPreferences(long feedId, PlaybackPreferences preferences) {
+        PlaybackPreferences target = preferences == null
+                ? PlaybackPreferences.followGlobal() : preferences;
+        long now = clock.nowMillis();
+        write(() -> feedDao.updatePlaybackPreferences(feedId,
+                target.getPlaybackSpeedOverride(),
+                target.getSkipIntroMs(),
+                target.getSkipOutroMs(),
+                target.getSkipSilenceOverride(),
+                target.getVolumeBoostDbOverride(),
+                now));
+    }
+
+    @Override
+    public PlaybackPreferences findPlaybackPreferences(long feedId) {
+        FeedEntity entity = feedDao.findById(feedId);
+        if (entity == null) {
+            return null;
+        }
+        return new PlaybackPreferences(entity.playbackSpeedOverride, entity.skipIntroMs,
+                entity.skipOutroMs, entity.skipSilenceOverride, entity.volumeBoostOverride);
     }
 
     @Override

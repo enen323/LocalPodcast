@@ -35,6 +35,6 @@ public final class DownloadModule {
     @Provides
     @Singleton
     public static DownloadWorkCanceller provideDownloadWorkCanceller(@ApplicationContext Context context) {
-        return new DownloadWorkCanceller(WorkManager.getInstance(context));
+        return new DownloadWorkCanceller(context);
     }
 }

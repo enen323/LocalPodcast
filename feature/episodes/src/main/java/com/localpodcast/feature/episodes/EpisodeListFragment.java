@@ -69,4 +69,21 @@ public abstract class EpisodeListFragment extends Fragment implements EpisodeAda
      */
     @Override
     public abstract void onFavoriteToggled(EpisodeItem item);
+
+    /**
+     * 立即播放：替换队列并播放该剧集，随后进入播放器页。
+     *
+     * <p>播放动作由宿主应用统一发起（播放需要启动播放服务），
+     * 功能模块之间不直接依赖播放核心。
+     */
+    @Override
+    public void onPlayClicked(EpisodeItem item) {
+        if (item == null) {
+            return;
+        }
+        AppNavigator navigator = NavigationTarget.from(requireActivity());
+        if (navigator != null) {
+            navigator.playEpisode(item.getEpisodeId());
+        }
+    }
 }

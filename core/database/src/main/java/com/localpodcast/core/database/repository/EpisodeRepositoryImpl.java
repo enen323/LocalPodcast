@@ -150,6 +150,18 @@ public final class EpisodeRepositoryImpl implements EpisodeRepository {
     }
 
     @Override
+    public String findLocalFilePath(long episodeId) {
+        DownloadTaskEntity task = database.downloadTaskDao().findByEpisode(episodeId);
+        if (task == null || task.state != DownloadState.COMPLETED) {
+            return null;
+        }
+        if (task.localPath == null || task.localPath.trim().isEmpty()) {
+            return null;
+        }
+        return fileExists(task.localPath) ? task.localPath : null;
+    }
+
+    @Override
     public void setFavorite(long episodeId, boolean favorite) {
         long now = clock.nowMillis();
         write(() -> episodeDao.updateFavorite(episodeId, favorite, now));

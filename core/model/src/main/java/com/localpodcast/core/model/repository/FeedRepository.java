@@ -5,6 +5,7 @@ import androidx.lifecycle.LiveData;
 import com.localpodcast.core.model.Category;
 import com.localpodcast.core.model.Feed;
 import com.localpodcast.core.model.FeedSummary;
+import com.localpodcast.core.model.PlaybackPreferences;
 import com.localpodcast.core.model.RefreshResult;
 import com.localpodcast.core.model.SubscriptionResult;
 
@@ -55,6 +56,21 @@ public interface FeedRepository {
 
     /** 设置订阅是否参与后台定时刷新。 */
     void setKeepUpdated(long feedId, boolean keepUpdated);
+
+    /**
+     * 更新订阅的播放偏好覆盖。
+     *
+     * <p>字段为 null 表示“跟随全局设置”。修改后立即作用于当前播放（若为该订阅下的剧集）。
+     *
+     * @param feedId      订阅 id
+     * @param preferences 每订阅播放偏好
+     */
+    void updatePlaybackPreferences(long feedId, PlaybackPreferences preferences);
+
+    /**
+     * 读取订阅的播放偏好覆盖（阻塞读）；订阅不存在时返回 null。
+     */
+    PlaybackPreferences findPlaybackPreferences(long feedId);
 
     /**
      * 订阅下的剧集 id（取消订阅时用于取消相关下载任务）。

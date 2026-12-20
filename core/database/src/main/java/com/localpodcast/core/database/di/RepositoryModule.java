@@ -7,10 +7,15 @@ import com.localpodcast.core.database.AppDatabase;
 import com.localpodcast.core.database.repository.DataStoreSettingsRepository;
 import com.localpodcast.core.database.repository.EpisodeRepositoryImpl;
 import com.localpodcast.core.database.repository.OpmlRepositoryImpl;
+import com.localpodcast.core.database.repository.PlaybackProgressRepositoryImpl;
+import com.localpodcast.core.database.repository.PlaybackQueueRepositoryImpl;
 import com.localpodcast.core.database.repository.SubscriptionRepository;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.OpmlRepository;
+import com.localpodcast.core.model.repository.PlaybackProgressRepository;
+import com.localpodcast.core.model.repository.PlaybackQueueRepository;
+import com.localpodcast.core.model.repository.PlaybackSettingsRepository;
 import com.localpodcast.core.model.repository.SettingsRepository;
 import com.localpodcast.core.network.FeedHttpClient;
 import com.localpodcast.core.parser.FeedParser;
@@ -72,6 +77,27 @@ public final class RepositoryModule {
     @Provides
     @Singleton
     public static SettingsRepository provideSettingsRepository(DataStore<Preferences> dataStore) {
+        return new DataStoreSettingsRepository(dataStore);
+    }
+
+    @Provides
+    @Singleton
+    public static PlaybackQueueRepository providePlaybackQueueRepository(AppDatabase database,
+                                                                        WriteQueue writeQueue, Clock clock) {
+        return new PlaybackQueueRepositoryImpl(database.queueDao(), writeQueue, clock);
+    }
+
+    @Provides
+    @Singleton
+    public static PlaybackProgressRepository providePlaybackProgressRepository(AppDatabase database,
+                                                                              WriteQueue writeQueue, Clock clock) {
+        return new PlaybackProgressRepositoryImpl(database.playbackProgressDao(), writeQueue, clock);
+    }
+
+    @Provides
+    @Singleton
+    public static PlaybackSettingsRepository providePlaybackSettingsRepository(
+            DataStore<Preferences> dataStore) {
         return new DataStoreSettingsRepository(dataStore);
     }
 }

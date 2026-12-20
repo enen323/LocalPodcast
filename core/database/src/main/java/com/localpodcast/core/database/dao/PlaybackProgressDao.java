@@ -17,6 +17,10 @@ public interface PlaybackProgressDao {
     @Query("SELECT * FROM playback_progress WHERE episode_id = :episodeId")
     PlaybackProgressEntity findByEpisode(long episodeId);
 
+    @Query("SELECT * FROM playback_progress WHERE last_played_at > 0"
+            + " ORDER BY last_played_at DESC, episode_id ASC LIMIT 1")
+    PlaybackProgressEntity findMostRecentlyPlayed();
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     void upsert(PlaybackProgressEntity progress);
 
@@ -25,4 +29,12 @@ public interface PlaybackProgressDao {
 
     @Query("SELECT COUNT(*) FROM playback_progress WHERE completed = 1")
     LiveData<Integer> observeCompletedCount();
+
+    @Query("UPDATE playback_progress SET position_ms = :positionMs, duration_ms = :durationMs,"
+            + " completed = :completed, last_played_at = :timestamp, updated_at = :timestamp"
+            + " WHERE episode_id = :episodeId")
+    int updateState(long episodeId, long positionMs, long durationMs, boolean completed, long timestamp);
+
+    @Query("DELETE FROM playback_progress WHERE episode_id = :episodeId")
+    int deleteByEpisode(long episodeId);
 }

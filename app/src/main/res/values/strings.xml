@@ -10,8 +10,12 @@
     <string name="nav_stats">统计</string>
     <string name="nav_settings">设置</string>
     <string name="nav_search">搜索</string>
+    <string name="nav_queue">播放队列</string>
     <string name="nav_feed_detail">节目详情</string>
     <string name="nav_episode_detail">剧集详情</string>
+
+    <string name="mini_player_cover">当前播放封面</string>
+    <string name="mini_player_play_pause">播放或暂停</string>
 
     <string name="skeleton_notice">该页面为占位实现，功能尚未接入。</string>
 </resources>

@@ -71,6 +71,8 @@ public class EpisodeDetailFragment extends Fragment {
         });
 
         binding.favoriteButton.setOnClickListener(v -> viewModel.toggleFavorite());
+        binding.playButton.setOnClickListener(v -> playEpisode());
+        binding.enqueueButton.setOnClickListener(v -> enqueueEpisode());
         viewModel.load(episodeId);
     }
 
@@ -146,6 +148,26 @@ public class EpisodeDetailFragment extends Fragment {
         }
         return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
                 .format(new Date(published));
+    }
+
+    /** 立即播放：替换队列并播放该剧集，然后进入播放器页。 */
+    private void playEpisode() {
+        AppNavigator navigator = NavigationTarget.from(requireActivity());
+        if (navigator != null) {
+            navigator.playEpisode(episodeId);
+        }
+    }
+
+    /** 加入播放队列末尾。 */
+    private void enqueueEpisode() {
+        AppNavigator navigator = NavigationTarget.from(requireActivity());
+        if (navigator != null) {
+            navigator.enqueueEpisode(episodeId);
+        }
+        if (binding != null) {
+            Snackbar.make(binding.getRoot(), R.string.feature_episodes_enqueued,
+                    Snackbar.LENGTH_SHORT).show();
+        }
     }
 
     /**

@@ -57,4 +57,12 @@ public interface EpisodeRepository {
      * 查询剧集的下载状态；没有下载记录时返回 null。
      */
     DownloadState findDownloadState(long episodeId);
+
+    /**
+     * 查询剧集已下载完成的本地文件路径。
+     *
+     * <p>只有下载状态为完成且本地文件真实存在时返回路径，否则返回 null，
+     * 用于播放时优先使用本地文件。
+     */
+    String findLocalFilePath(long episodeId);
 }

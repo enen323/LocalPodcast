@@ -20,6 +20,11 @@
     <string name="feature_episodes_download_failed">下载失败</string>
     <string name="feature_episodes_video_badge">视频</string>
     <string name="feature_episodes_favorite">收藏</string>
+    <string name="feature_episodes_play">播放</string>
+    <string name="feature_episodes_play_now">立即播放</string>
+    <string name="feature_episodes_enqueue">加入队列</string>
+    <string name="feature_episodes_play_next">下一首播放</string>
+    <string name="feature_episodes_enqueued">已加入播放队列</string>
     <string name="feature_episodes_feed_cover">节目封面</string>
     <string name="feature_episodes_unsubscribe">取消订阅</string>
     <string name="feature_episodes_unsubscribe_title">取消订阅</string>

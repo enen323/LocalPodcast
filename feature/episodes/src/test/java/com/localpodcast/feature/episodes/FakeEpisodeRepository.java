@@ -25,6 +25,7 @@ class FakeEpisodeRepository implements EpisodeRepository {
     final Map<Long, String> categories = new HashMap<>();
     final List<Long> favoriteUpdates = new ArrayList<>();
     final List<EpisodeQuery> queries = new ArrayList<>();
+    final Map<Long, String> localFilePaths = new HashMap<>();
 
     @Override
     public LiveData<List<EpisodeItem>> observeEpisodeItems(EpisodeQuery query) {
@@ -88,6 +89,11 @@ class FakeEpisodeRepository implements EpisodeRepository {
     @Override
     public DownloadState findDownloadState(long episodeId) {
         return null;
+    }
+
+    @Override
+    public String findLocalFilePath(long episodeId) {
+        return localFilePaths.get(episodeId);
     }
 
     private List<EpisodeItem> filter(EpisodeQuery query) {

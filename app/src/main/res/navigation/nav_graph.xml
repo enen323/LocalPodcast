@@ -62,6 +62,11 @@
     </fragment>
 
     <fragment
+        android:id="@+id/queueFragment"
+        android:name="com.localpodcast.feature.player.QueueFragment"
+        android:label="@string/nav_queue" />
+
+    <fragment
         android:id="@+id/downloadsFragment"
         android:name="com.localpodcast.feature.downloads.DownloadsFragment"
         android:label="@string/nav_downloads" />

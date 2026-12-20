@@ -6,12 +6,15 @@ import androidx.lifecycle.MutableLiveData;
 import com.localpodcast.core.model.Category;
 import com.localpodcast.core.model.Feed;
 import com.localpodcast.core.model.FeedSummary;
+import com.localpodcast.core.model.PlaybackPreferences;
 import com.localpodcast.core.model.RefreshResult;
 import com.localpodcast.core.model.SubscriptionResult;
 import com.localpodcast.core.model.repository.FeedRepository;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 测试替身：内存中的订阅仓库。
@@ -87,8 +90,22 @@ class FakeFeedRepository implements FeedRepository {
         return refreshAllResult;
     }
 
+    /** 每订阅播放偏好覆盖。 */
+    final Map<Long, PlaybackPreferences> playbackPreferences = new HashMap<>();
+
     @Override
     public void setKeepUpdated(long feedId, boolean keepUpdated) {
+    }
+
+    @Override
+    public void updatePlaybackPreferences(long feedId, PlaybackPreferences preferences) {
+        playbackPreferences.put(feedId, preferences);
+    }
+
+    @Override
+    public PlaybackPreferences findPlaybackPreferences(long feedId) {
+        PlaybackPreferences preferences = playbackPreferences.get(feedId);
+        return preferences == null ? PlaybackPreferences.followGlobal() : preferences;
     }
 
     @Override

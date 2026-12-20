@@ -58,6 +58,13 @@ public interface FeedDao {
     @Query("UPDATE feeds SET keep_updated = :keep_updated, updated_at = :timestamp WHERE id = :feedId")
     void updateKeepUpdated(long feedId, boolean keep_updated, long timestamp);
 
+    /** 更新每订阅播放偏好覆盖（null 表示跟随全局设置）。 */
+    @Query("UPDATE feeds SET playback_speed_override = :speed, skip_intro_ms = :skipIntro,"
+            + " skip_outro_ms = :skipOutro, skip_silence_override = :skipSilence,"
+            + " volume_boost_override = :volumeBoost, updated_at = :timestamp WHERE id = :feedId")
+    void updatePlaybackPreferences(long feedId, Float speed, Long skipIntro, Long skipOutro,
+                                   Boolean skipSilence, Integer volumeBoost, long timestamp);
+
     @Query("DELETE FROM feeds WHERE id = :feedId")
     int deleteById(long feedId);
 
