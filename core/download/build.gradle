@@ -12,6 +12,7 @@ apply from: rootProject.file('gradle/android-library.gradle')
 dependencies {
     implementation project(':core:common')
     implementation project(':core:model')
+    implementation project(':core:database')
 
     // WorkManager + HiltWorkerFactory
     implementation libs.androidx.work.runtime
@@ -26,4 +27,5 @@ dependencies {
     testImplementation libs.androidx.test.core
     testImplementation libs.androidx.test.ext.junit
     testImplementation libs.androidx.work.testing
+    testImplementation libs.mockito.core
 }

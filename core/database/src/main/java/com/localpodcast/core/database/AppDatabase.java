@@ -2,15 +2,58 @@ package com.localpodcast.core.database;
 
 import androidx.room.Database;
 import androidx.room.RoomDatabase;
+import androidx.room.TypeConverters;
 
-import com.localpodcast.core.database.placeholder.M0PlaceholderEntity;
+import com.localpodcast.core.database.dao.AppMetaDao;
+import com.localpodcast.core.database.dao.DownloadTaskDao;
+import com.localpodcast.core.database.dao.EpisodeDao;
+import com.localpodcast.core.database.dao.FeedDao;
+import com.localpodcast.core.database.dao.ListeningSessionDao;
+import com.localpodcast.core.database.dao.PlaybackProgressDao;
+import com.localpodcast.core.database.dao.QueueDao;
+import com.localpodcast.core.database.entity.AppMetaEntity;
+import com.localpodcast.core.database.entity.DatabaseConverters;
+import com.localpodcast.core.database.entity.DownloadTaskEntity;
+import com.localpodcast.core.database.entity.EpisodeEntity;
+import com.localpodcast.core.database.entity.FeedCategoryEntity;
+import com.localpodcast.core.database.entity.FeedEntity;
+import com.localpodcast.core.database.entity.ListeningSessionEntity;
+import com.localpodcast.core.database.entity.PlaybackProgressEntity;
+import com.localpodcast.core.database.entity.QueueItemEntity;
 
 /**
- * 应用数据库入口。
+ * 应用数据库：订阅、剧集、播放进度、队列、下载任务、收听会话与通用元数据。
  *
- * <p>M0 骨架：仅含一个占位实体，用于验证 Room annotationProcessor 链路可用
- * （会生成 {@code AppDatabase_Impl}）。真正的实体、DAO 与 schema 导出在 M1 补齐。
+ * <p>schema JSON 导出到 {@code core/database/schemas} 并随仓库提交；
+ * 版本 1 为基础结构，版本 2 追加每订阅偏好与收藏字段（见 {@link Migrations#MIGRATION_1_2}）。
  */
-@Database(entities = {M0PlaceholderEntity.class}, version = 1, exportSchema = false)
+@Database(
+        entities = {
+                FeedEntity.class,
+                FeedCategoryEntity.class,
+                EpisodeEntity.class,
+                PlaybackProgressEntity.class,
+                QueueItemEntity.class,
+                DownloadTaskEntity.class,
+                ListeningSessionEntity.class,
+                AppMetaEntity.class
+        },
+        version = 2,
+        exportSchema = true)
+@TypeConverters({DatabaseConverters.class})
 public abstract class AppDatabase extends RoomDatabase {
+
+    public abstract FeedDao feedDao();
+
+    public abstract EpisodeDao episodeDao();
+
+    public abstract PlaybackProgressDao playbackProgressDao();
+
+    public abstract QueueDao queueDao();
+
+    public abstract DownloadTaskDao downloadTaskDao();
+
+    public abstract ListeningSessionDao listeningSessionDao();
+
+    public abstract AppMetaDao appMetaDao();
 }

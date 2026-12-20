@@ -5,16 +5,35 @@ plugins {
 
 android {
     namespace 'com.localpodcast.core.database'
+
+    defaultConfig {
+        // 导出 Room schema JSON，随仓库提交（core/database/schemas）
+        javaCompileOptions {
+            annotationProcessorOptions {
+                arguments += ["room.schemaLocation": "$projectDir/schemas".toString()]
+            }
+        }
+    }
 }
 
 apply from: rootProject.file('gradle/android-library.gradle')
 
 dependencies {
+    implementation project(':core:common')
     implementation project(':core:model')
+    implementation project(':core:network')
+    implementation project(':core:parser')
 
     // Room：Java 工程使用 annotationProcessor 链路（不使用 KSP / kapt）
     implementation libs.androidx.room.runtime
     annotationProcessor libs.androidx.room.compiler
+
+    // 设置存储：DataStore Preferences + Java 友好的 ListenableFuture 适配
+    implementation libs.androidx.datastore.preferences
+    implementation libs.androidx.datastore.guava
+    implementation(libs.guava) {
+        exclude group: 'com.google.guava', module: 'listenablefuture'
+    }
 
     implementation libs.hilt.android
     annotationProcessor libs.hilt.android.compiler
@@ -24,4 +43,8 @@ dependencies {
     testImplementation libs.androidx.room.testing
     testImplementation libs.androidx.test.core
     testImplementation libs.androidx.test.ext.junit
+    testImplementation libs.mockito.core
+    testImplementation libs.gson
+    testImplementation libs.mockwebserver
+    testImplementation libs.androidx.arch.core.testing
 }

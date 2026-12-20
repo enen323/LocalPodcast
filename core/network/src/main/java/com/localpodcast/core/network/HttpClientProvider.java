@@ -15,6 +15,19 @@ public final class HttpClientProvider {
     private HttpClientProvider() {
     }
 
+    /**
+     * 订阅源抓取专用客户端：连接、读写与整体调用超时均为 15 秒。
+     */
+    public static OkHttpClient createFeedClient() {
+        return new OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(15, TimeUnit.SECONDS)
+                .writeTimeout(15, TimeUnit.SECONDS)
+                .callTimeout(15, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(true)
+                .build();
+    }
+
     public static OkHttpClient create() {
         return new OkHttpClient.Builder()
                 .connectTimeout(15, TimeUnit.SECONDS)

@@ -1,0 +1,77 @@
+package com.localpodcast.core.database.di;
+
+import com.localpodcast.core.common.concurrent.SerialWriteQueue;
+import com.localpodcast.core.common.concurrent.WriteQueue;
+import com.localpodcast.core.common.time.Clock;
+import com.localpodcast.core.database.AppDatabase;
+import com.localpodcast.core.database.repository.DataStoreSettingsRepository;
+import com.localpodcast.core.database.repository.EpisodeRepositoryImpl;
+import com.localpodcast.core.database.repository.OpmlRepositoryImpl;
+import com.localpodcast.core.database.repository.SubscriptionRepository;
+import com.localpodcast.core.model.repository.EpisodeRepository;
+import com.localpodcast.core.model.repository.FeedRepository;
+import com.localpodcast.core.model.repository.OpmlRepository;
+import com.localpodcast.core.model.repository.SettingsRepository;
+import com.localpodcast.core.network.FeedHttpClient;
+import com.localpodcast.core.parser.FeedParser;
+
+import dagger.Module;
+import dagger.Provides;
+import dagger.hilt.InstallIn;
+import dagger.hilt.components.SingletonComponent;
+
+import javax.inject.Singleton;
+
+import androidx.datastore.core.DataStore;
+import androidx.datastore.preferences.core.Preferences;
+
+/**
+ * 仓库与共享组件的依赖绑定。
+ */
+@Module
+@InstallIn(SingletonComponent.class)
+public final class RepositoryModule {
+
+    private RepositoryModule() {
+    }
+
+    /** 写队列：所有写操作串行执行。 */
+    @Provides
+    @Singleton
+    public static WriteQueue provideWriteQueue() {
+        return new SerialWriteQueue();
+    }
+
+    @Provides
+    @Singleton
+    public static FeedParser provideFeedParser() {
+        return new FeedParser();
+    }
+
+    @Provides
+    @Singleton
+    public static FeedRepository provideFeedRepository(AppDatabase database, FeedHttpClient httpClient,
+                                                       FeedParser parser, WriteQueue writeQueue, Clock clock) {
+        return new SubscriptionRepository(database, httpClient, parser, writeQueue, clock);
+    }
+
+    @Provides
+    @Singleton
+    public static EpisodeRepository provideEpisodeRepository(AppDatabase database, WriteQueue writeQueue,
+                                                             Clock clock) {
+        return new EpisodeRepositoryImpl(database, writeQueue, clock);
+    }
+
+    @Provides
+    @Singleton
+    public static OpmlRepository provideOpmlRepository(AppDatabase database, FeedHttpClient httpClient,
+                                                       FeedParser parser, WriteQueue writeQueue, Clock clock) {
+        return new OpmlRepositoryImpl(database, httpClient, parser, writeQueue, clock);
+    }
+
+    @Provides
+    @Singleton
+    public static SettingsRepository provideSettingsRepository(DataStore<Preferences> dataStore) {
+        return new DataStoreSettingsRepository(dataStore);
+    }
+}

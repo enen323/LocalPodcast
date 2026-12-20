@@ -1,0 +1,34 @@
+package com.localpodcast.core.database;
+
+import androidx.room.migration.Migration;
+import androidx.sqlite.db.SupportSQLiteDatabase;
+
+/**
+ * 数据库迁移。
+ *
+ * <p>版本 1 为基础结构（订阅、分类、剧集、进度、队列、下载任务、收听会话、元数据）；
+ * 版本 2 追加每订阅偏好字段与剧集收藏字段，并补齐 {@code (feed_id, favorite)} 索引。
+ */
+public final class Migrations {
+
+    /** 1 → 2：新增每订阅偏好字段与收藏字段。 */
+    public static final Migration MIGRATION_1_2 = new Migration(1, 2) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE feeds ADD COLUMN auto_download_enabled INTEGER NOT NULL DEFAULT 0");
+            database.execSQL("ALTER TABLE feeds ADD COLUMN auto_download_limit INTEGER NOT NULL DEFAULT 3");
+            database.execSQL("ALTER TABLE feeds ADD COLUMN auto_delete_after_days INTEGER NOT NULL DEFAULT 7");
+            database.execSQL("ALTER TABLE feeds ADD COLUMN playback_speed_override REAL");
+            database.execSQL("ALTER TABLE feeds ADD COLUMN skip_intro_ms INTEGER");
+            database.execSQL("ALTER TABLE feeds ADD COLUMN skip_outro_ms INTEGER");
+            database.execSQL("ALTER TABLE feeds ADD COLUMN skip_silence_override INTEGER");
+            database.execSQL("ALTER TABLE feeds ADD COLUMN volume_boost_override INTEGER");
+            database.execSQL("ALTER TABLE episodes ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0");
+            database.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_episodes_feed_id_favorite ON episodes (feed_id, favorite)");
+        }
+    };
+
+    private Migrations() {
+    }
+}
