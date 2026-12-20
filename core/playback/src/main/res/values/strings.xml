@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_notification_channel_name">后台播放</string>
+    <string name="playback_notification_channel_description">播放期间的媒体控制通知</string>
+    <string name="playback_notification_unknown_title">本地播客</string>
+    <string name="playback_notification_play">播放</string>
+    <string name="playback_notification_pause">暂停</string>
+    <string name="playback_notification_next">下一条</string>
+    <string name="playback_notification_previous">上一条</string>
+</resources>

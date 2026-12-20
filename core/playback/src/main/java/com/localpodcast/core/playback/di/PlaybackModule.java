@@ -7,6 +7,8 @@ import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.PlaybackProgressRepository;
 import com.localpodcast.core.model.repository.PlaybackQueueRepository;
 import com.localpodcast.core.model.repository.PlaybackSettingsRepository;
+import com.localpodcast.core.playback.AndroidAudioFocusRequester;
+import com.localpodcast.core.playback.AudioFocusRequester;
 import com.localpodcast.core.playback.HandlerScheduler;
 import com.localpodcast.core.playback.MainThreadExecutor;
 import com.localpodcast.core.playback.OkHttpTextFetcher;
@@ -52,6 +54,14 @@ public final class PlaybackModule {
         return new PlaybackServiceLauncher(context);
     }
 
+    /** 音频焦点申请器：播放时申请焦点，处理来电与其他播放器的抢占。 */
+    @Provides
+    @Singleton
+    public static AudioFocusRequester provideAudioFocusRequester(
+            @ApplicationContext Context context) {
+        return new AndroidAudioFocusRequester(context);
+    }
+
     /**
      * 播放核心控制器：全局唯一，播放服务与界面共享同一实例。
      */
@@ -66,9 +76,11 @@ public final class PlaybackModule {
             Clock clock,
             TaskRunner taskRunner,
             TextFetcher textFetcher,
-            PlaybackServiceStarter serviceStarter) {
+            PlaybackServiceStarter serviceStarter,
+            AudioFocusRequester audioFocusRequester) {
         return new PlaybackController(queueRepository, progressRepository, settingsRepository,
                 episodeRepository, feedRepository, clock, taskRunner,
-                new MainThreadExecutor(), new HandlerScheduler(), textFetcher, serviceStarter);
+                new MainThreadExecutor(), new HandlerScheduler(), textFetcher, serviceStarter,
+                audioFocusRequester);
     }
 }

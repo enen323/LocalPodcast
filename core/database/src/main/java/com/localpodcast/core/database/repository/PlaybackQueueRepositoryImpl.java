@@ -47,6 +47,16 @@ public final class PlaybackQueueRepositoryImpl implements PlaybackQueueRepositor
     }
 
     @Override
+    public List<QueueEntry> getCommittedQueue() {
+        try {
+            // 读任务排在已提交的写任务之后执行，保证读到的是最新队列。
+            return writeQueue.submitAndWait(() -> toEntries(queueDao.getRows()));
+        } catch (Exception e) {
+            return getQueue();
+        }
+    }
+
+    @Override
     public void replaceQueue(long episodeId) {
         write(() -> {
             queueDao.clear();

@@ -11,7 +11,11 @@ import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.exoplayer.ExoPlayer;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
+
+import com.localpodcast.core.model.PlaybackMediaItem;
 
 import okhttp3.OkHttpClient;
 
@@ -56,6 +60,10 @@ public final class ExoPlayerGateway implements PlayerGateway {
         public void onPlaybackStateChanged(int playbackState) {
             if (listener != null) {
                 listener.onStateChanged(playbackState);
+                if (playbackState == Player.STATE_ENDED) {
+                    // 播放列表播完：当前项结束，交由播放核心处理。
+                    listener.onMediaEnded();
+                }
             }
         }
 
@@ -77,7 +85,8 @@ public final class ExoPlayerGateway implements PlayerGateway {
         @Override
         public void onMediaItemTransition(MediaItem mediaItem, int reason) {
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && listener != null) {
-                listener.onMediaEnded();
+                // 播放列表内自动推进：当前项已结束，播放核心据此切换当前剧集。
+                listener.onMediaItemAdvanced(episodeIdOf(mediaItem));
             }
         }
 
@@ -171,6 +180,60 @@ public final class ExoPlayerGateway implements PlayerGateway {
     @Override
     public void setListener(Listener newListener) {
         this.listener = newListener;
+    }
+
+    @Override
+    public void preparePlaylist(List<PlaybackMediaItem> items, int startIndex, long startPositionMs) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        int index = Math.max(0, Math.min(startIndex, items.size() - 1));
+        List<MediaItem> mediaItems = new ArrayList<>(items.size());
+        for (PlaybackMediaItem item : items) {
+            mediaItems.add(MediaItemFactory.create(item));
+        }
+        player.setMediaItems(mediaItems, index, Math.max(0L, startPositionMs));
+        player.prepare();
+    }
+
+    @Override
+    public void updatePlaylist(List<PlaybackMediaItem> items, int currentIndex) {
+        if (items == null || items.isEmpty()) {
+            return;
+        }
+        List<MediaItem> mediaItems = new ArrayList<>(items.size());
+        for (PlaybackMediaItem item : items) {
+            mediaItems.add(MediaItemFactory.create(item));
+        }
+        int count = player.getMediaItemCount();
+        if (count == 0) {
+            player.setMediaItems(mediaItems);
+            return;
+        }
+        // 整体替换播放列表：当前项内容不变时播放器可以无缝继续播放。
+        player.replaceMediaItems(0, count, mediaItems);
+    }
+
+    @Override
+    public void setVolume(float volume) {
+        player.setVolume(Math.max(0f, Math.min(1f, volume)));
+    }
+
+    @Override
+    public long getCurrentEpisodeId() {
+        return episodeIdOf(player.getCurrentMediaItem());
+    }
+
+    /** 从媒体项解析剧集 id。 */
+    private static long episodeIdOf(MediaItem mediaItem) {
+        if (mediaItem == null || mediaItem.mediaId == null) {
+            return -1L;
+        }
+        try {
+            return Long.parseLong(mediaItem.mediaId);
+        } catch (NumberFormatException e) {
+            return -1L;
+        }
     }
 
     /** 释放播放器与音效资源。 */

@@ -1,13 +1,21 @@
 package com.localpodcast.app;
 
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
+import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
@@ -16,6 +24,7 @@ import com.localpodcast.app.databinding.ActivityMainBinding;
 import com.localpodcast.core.common.navigation.AppNavigator;
 import com.localpodcast.core.model.PlaybackState;
 import com.localpodcast.core.playback.PlaybackController;
+import com.localpodcast.core.playback.PlaybackService;
 
 import javax.inject.Inject;
 
@@ -46,6 +55,22 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
 
     private ActivityMainBinding binding;
     private NavController navController;
+    private NotificationPermissionController notificationPermission;
+    private Runnable pendingPlaybackAction;
+
+    /** 通知权限申请回调：无论授权与否都继续播放。 */
+    private final ActivityResultLauncher<String> notificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (notificationPermission != null) {
+                    notificationPermission.onResult(granted);
+                }
+                Runnable pending = pendingPlaybackAction;
+                pendingPlaybackAction = null;
+                if (pending != null) {
+                    pending.run();
+                }
+                notifyIfNotificationUnavailable();
+            });
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -63,7 +88,37 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
                     updateMiniPlayerVisibility(destination.getId()));
         }
 
+        notificationPermission = new NotificationPermissionController(Build.VERSION.SDK_INT,
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                        == PackageManager.PERMISSION_GRANTED);
+
         setupMiniPlayer();
+
+        // 点击通知回到应用时直接打开播放器页。
+        binding.getRoot().post(() -> openPlayerFromIntent(getIntent()));
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        openPlayerFromIntent(intent);
+    }
+
+    /**
+     * 处理“点击通知回到播放器”的 Intent。
+     *
+     * @param intent 启动 Intent
+     */
+    private void openPlayerFromIntent(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra(PlaybackService.EXTRA_OPEN_PLAYER, false)) {
+            return;
+        }
+        PlaybackState state = playbackController.getState().getValue();
+        if (state == null || state.getEpisodeId() <= 0L) {
+            return;
+        }
+        openPlayer(state.getEpisodeId(), state.getPositionMs());
     }
 
     /**
@@ -169,8 +224,34 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
 
     @Override
     public void playEpisode(long episodeId) {
-        playbackController.playNow(episodeId);
+        startPlayback(() -> playbackController.playNow(episodeId));
         openPlayer(episodeId, 0L);
+    }
+
+    /**
+     * 开始播放：必要时先申请通知权限。
+     *
+     * <p>Android 13+ 首次播放前申请 {@code POST_NOTIFICATIONS}；用户拒绝后仍然播放，
+     * 只提示通知不可用（验收项 BG-04）。
+     *
+     * @param action 真正的播放动作
+     */
+    private void startPlayback(Runnable action) {
+        if (notificationPermission != null && notificationPermission.needsPermission()) {
+            notificationPermission.markRequested();
+            pendingPlaybackAction = action;
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            return;
+        }
+        action.run();
+        notifyIfNotificationUnavailable();
+    }
+
+    /** 通知不可用时给出提示。 */
+    private void notifyIfNotificationUnavailable() {
+        if (notificationPermission != null && notificationPermission.isDenied()) {
+            Toast.makeText(this, R.string.app_notification_unavailable, Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override

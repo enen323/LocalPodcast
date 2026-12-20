@@ -7,6 +7,7 @@ import com.localpodcast.core.common.time.Clock;
 import com.localpodcast.core.model.PlaybackEnhancements;
 import com.localpodcast.core.model.PlaybackError;
 import com.localpodcast.core.model.PlaybackProgress;
+import com.localpodcast.core.model.PlaybackMediaItem;
 import com.localpodcast.core.model.QueueEntry;
 import com.localpodcast.core.model.SleepTimerOption;
 import com.localpodcast.core.model.repository.PlaybackProgressRepository;
@@ -104,6 +105,12 @@ public final class PlaybackFakes {
 
         @Override
         public List<QueueEntry> getQueue() {
+            return queue.getValue();
+        }
+
+        @Override
+        public List<QueueEntry> getCommittedQueue() {
+            // 测试替身写入是同步的，直接返回当前队列。
             return queue.getValue();
         }
 
@@ -289,6 +296,9 @@ public final class PlaybackFakes {
         private int playCount;
         private int pauseCount;
         private int stopCount;
+        private float volume = 1.0f;
+        private List<PlaybackMediaItem> playlist = new ArrayList<>();
+        private int playlistStartIndex = -1;
 
         @Override
         public void prepare(long episodeId, String uri, String mimeType, long startPositionMs) {
@@ -298,6 +308,19 @@ public final class PlaybackFakes {
             this.positionMs = startPositionMs;
             this.state = STATE_BUFFERING;
             this.prepareCount++;
+        }
+
+        @Override
+        public void preparePlaylist(List<PlaybackMediaItem> items, int startIndex, long startPositionMs) {
+            this.playlist = new ArrayList<>(items);
+            this.playlistStartIndex = startIndex;
+            PlayerGateway.super.preparePlaylist(items, startIndex, startPositionMs);
+        }
+
+        @Override
+        public void updatePlaylist(List<PlaybackMediaItem> items, int currentIndex) {
+            this.playlist = new ArrayList<>(items);
+            this.playlistStartIndex = currentIndex;
         }
 
         @Override
@@ -352,6 +375,26 @@ public final class PlaybackFakes {
         @Override
         public void setSpeed(float value) {
             this.speed = value;
+        }
+
+        @Override
+        public void setVolume(float value) {
+            this.volume = value;
+        }
+
+        /** 当前音量。 */
+        public float volume() {
+            return volume;
+        }
+
+        /** 最近一次装载的播放列表。 */
+        public List<PlaybackMediaItem> playlist() {
+            return playlist;
+        }
+
+        /** 最近一次装载的播放列表中当前项的下标。 */
+        public int playlistStartIndex() {
+            return playlistStartIndex;
         }
 
         @Override

@@ -11,6 +11,7 @@ import com.localpodcast.core.model.Feed;
 import com.localpodcast.core.model.MediaSourceType;
 import com.localpodcast.core.model.PlaybackEnhancements;
 import com.localpodcast.core.model.PlaybackError;
+import com.localpodcast.core.model.PlaybackMediaItem;
 import com.localpodcast.core.model.PlaybackPreferences;
 import com.localpodcast.core.model.PlaybackProgress;
 import com.localpodcast.core.model.PlaybackSpeed;
@@ -28,6 +29,7 @@ import com.localpodcast.core.parser.chapters.ChaptersParser;
 import com.localpodcast.core.parser.subtitle.SubtitleFormat;
 import com.localpodcast.core.parser.subtitle.SubtitleParser;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Executor;
@@ -61,6 +63,7 @@ public final class PlaybackController {
 
     private final ProgressSaver progressSaver;
     private final SleepTimerController sleepTimer;
+    private final AudioFocusController audioFocus;
     private final SubtitleController subtitles = new SubtitleController();
     private final ChapterController chapters = new ChapterController();
 
@@ -98,6 +101,8 @@ public final class PlaybackController {
     private long pendingEpisodeId;
     private long pendingStartMs;
     private boolean explicitPlayRequested;
+    private boolean resumeSuppressed;
+    private boolean episodeAdvancing;
 
     public PlaybackController(PlaybackQueueRepository queueRepository,
                               PlaybackProgressRepository progressRepository,
@@ -124,6 +129,22 @@ public final class PlaybackController {
                               Scheduler scheduler,
                               TextFetcher textFetcher,
                               PlaybackServiceStarter serviceStarter) {
+        this(queueRepository, progressRepository, settingsRepository, episodeRepository, feedRepository,
+                clock, backgroundRunner, mainExecutor, scheduler, textFetcher, serviceStarter, null);
+    }
+
+    public PlaybackController(PlaybackQueueRepository queueRepository,
+                              PlaybackProgressRepository progressRepository,
+                              PlaybackSettingsRepository settingsRepository,
+                              EpisodeRepository episodeRepository,
+                              FeedRepository feedRepository,
+                              Clock clock,
+                              TaskRunner backgroundRunner,
+                              Executor mainExecutor,
+                              Scheduler scheduler,
+                              TextFetcher textFetcher,
+                              PlaybackServiceStarter serviceStarter,
+                              AudioFocusRequester audioFocusRequester) {
         this.queueRepository = queueRepository;
         this.progressRepository = progressRepository;
         this.settingsRepository = settingsRepository;
@@ -137,6 +158,10 @@ public final class PlaybackController {
         this.serviceStarter = serviceStarter;
         this.progressSaver = new ProgressSaver(clock);
         this.sleepTimer = new SleepTimerController(clock);
+        this.audioFocus = new AudioFocusController(audioFocusRequester);
+        if (audioFocusRequester != null) {
+            audioFocusRequester.setOnFocusChangeListener(this::onAudioFocusChange);
+        }
     }
 
     // ------------------------------------------------------------ 对外状态
@@ -264,6 +289,11 @@ public final class PlaybackController {
             currentError = error;
             publishState();
         }
+
+        @Override
+        public void onMediaItemAdvanced(long episodeId) {
+            handleMediaItemAdvanced(episodeId);
+        }
     };
 
     // ------------------------------------------------------------ 播放控制
@@ -291,6 +321,7 @@ public final class PlaybackController {
      */
     public void playNext(long episodeId) {
         queueRepository.insertNext(episodeId, currentEpisodeId);
+        syncPlaylist();
     }
 
     /**
@@ -298,6 +329,7 @@ public final class PlaybackController {
      */
     public void enqueue(long episodeId) {
         queueRepository.appendToQueue(episodeId);
+        syncPlaylist();
     }
 
     /**
@@ -403,11 +435,14 @@ public final class PlaybackController {
             Feed feed = feedRepository.findFeedById(episode.feedId);
             final String feedTitle = feed == null ? null : feed.title;
             final String feedImage = feed == null ? null : feed.imageUrl;
+            // 播放列表与队列保持一致，媒体会话才有完整时间线，上一条/下一条才能导航。
+            final List<PlaybackMediaItem> playlist = buildPlaylist(episode, feedTitle, feedImage);
+            final int startIndex = indexOfEpisode(playlist, episodeId);
             mainExecutor.execute(() -> {
                 if (token != playToken) {
                     return;
                 }
-                applyPlayback(episode, sourceType, uri, mimeType, resumeMs, settings,
+                applyPlayback(episode, playlist, startIndex, sourceType, resumeMs, settings,
                         feedTitle, feedImage, autoPlay);
                 if (!autoPlay) {
                     userPaused = true;
@@ -422,8 +457,9 @@ public final class PlaybackController {
      *
      * @param autoPlay 是否立即开始播放；恢复上次会话时为 false，等待用户操作
      */
-    private void applyPlayback(Episode episode, MediaSourceType sourceType, String uri,
-                               String mimeType, long resumeMs, EffectivePlaybackSettings settings,
+    private void applyPlayback(Episode episode, List<PlaybackMediaItem> playlist, int startIndex,
+                               MediaSourceType sourceType, long resumeMs,
+                               EffectivePlaybackSettings settings,
                                String feedTitle, String feedImage, boolean autoPlay) {
         if (sourceType == MediaSourceType.VIDEO_UNSUPPORTED) {
             currentError = new PlaybackError(PlaybackError.Kind.UNKNOWN,
@@ -431,6 +467,8 @@ public final class PlaybackController {
             publishState();
             return;
         }
+        String uri = startIndex >= 0 && startIndex < playlist.size()
+                ? playlist.get(startIndex).getUri() : null;
         if (sourceType == MediaSourceType.UNPLAYABLE || uri == null) {
             currentError = new PlaybackError(PlaybackError.Kind.UNKNOWN,
                     "该剧集没有可播放的音频", false);
@@ -440,8 +478,7 @@ public final class PlaybackController {
         currentEpisode = episode;
         currentEpisodeId = episode.id;
         currentFeedTitle = feedTitle;
-        currentArtworkUrl = episode.imageUrl != null && !episode.imageUrl.trim().isEmpty()
-                ? episode.imageUrl : feedImage;
+        currentArtworkUrl = artworkOf(episode, feedImage);
         currentSourceType = sourceType;
         effectiveSettings = settings;
         currentError = null;
@@ -458,8 +495,10 @@ public final class PlaybackController {
             gateway.setSpeed(settings.getSpeed());
             gateway.setSkipSilence(settings.isSkipSilence());
             gateway.setVolumeBoostDb(settings.getVolumeBoostDb());
-            gateway.prepare(episode.id, uri, mimeType, start);
+            gateway.preparePlaylist(playlist, startIndex, start);
             if (autoPlay) {
+                // 先申请音频焦点再开始播放，避免与其他播放器抢占声道。
+                audioFocus.requestFocus();
                 gateway.play();
             } else {
                 gateway.pause();
@@ -485,8 +524,18 @@ public final class PlaybackController {
         });
     }
 
-    /** 暂停播放并立即保存进度。 */
+    /** 暂停播放并立即保存进度；同时释放音频焦点。 */
     public void pausePlayback() {
+        pauseInternal(true);
+    }
+
+    /**
+     * 暂停播放并保存进度。
+     *
+     * @param releaseFocus 是否释放音频焦点；由音频焦点变化触发的暂停需要保留焦点请求，
+     *                     以便系统恢复焦点后能够继续播放
+     */
+    private void pauseInternal(boolean releaseFocus) {
         if (gateway == null) {
             return;
         }
@@ -494,7 +543,51 @@ public final class PlaybackController {
         userPaused = true;
         pausedPositionMs = gateway.getPositionMs();
         saveProgressNow();
+        if (releaseFocus) {
+            audioFocus.abandonFocus();
+        }
         publishState();
+    }
+
+    /**
+     * 耳机断开：立即暂停且不自动恢复（验收项 BG-06）。
+     */
+    public void pauseForBecomingNoisy() {
+        resumeSuppressed = true;
+        pauseInternal(true);
+    }
+
+    /**
+     * 音频焦点变化处理（验收项 BG-05）。
+     *
+     * @param change 取值与 {@code AudioManager.AUDIOFOCUS_*} 一致
+     */
+    public void onAudioFocusChange(int change) {
+        if (gateway == null) {
+            return;
+        }
+        boolean wasPlaying = gateway.isPlaying();
+        AudioFocusController.FocusAction action = audioFocus.onFocusChange(change, wasPlaying);
+        if (action.shouldReleaseFocus()) {
+            audioFocus.abandonFocus();
+        }
+        Float volume = action.getVolume();
+        if (volume != null) {
+            gateway.setVolume(volume.floatValue());
+        }
+        if (action.isPause()) {
+            pauseInternal(false);
+            return;
+        }
+        if (action.isResume()) {
+            if (resumeSuppressed) {
+                // 耳机断开等场景：焦点恢复也不自动恢复播放。
+                return;
+            }
+            userPaused = false;
+            gateway.play();
+            publishState();
+        }
     }
 
     /** 继续播放；启用“暂停后自动回退”时先回退指定时长。 */
@@ -508,6 +601,9 @@ public final class PlaybackController {
             pausedPositionMs = Math.max(0L, pausedPositionMs - backMs);
         }
         userPaused = false;
+        resumeSuppressed = false;
+        // 先申请音频焦点再开始播放，避免与其他播放器抢占声道。
+        audioFocus.requestFocus();
         gateway.play();
         publishState();
     }
@@ -537,6 +633,8 @@ public final class PlaybackController {
             gateway.stop();
         }
         stopTicking();
+        audioFocus.abandonFocus();
+        resumeSuppressed = false;
         currentEpisode = null;
         currentEpisodeId = 0L;
         currentFeedTitle = null;
@@ -559,13 +657,14 @@ public final class PlaybackController {
     /** 队列操作：移除单项；移除当前播放项时自动播放下一项。 */
     public void removeFromQueue(final long episodeId) {
         backgroundRunner.execute(() -> {
-            List<QueueEntry> before = queueRepository.getQueue();
+            List<QueueEntry> before = queueRepository.getCommittedQueue();
             int index = indexOf(before, episodeId);
             QueueEntry successor = null;
             if (index >= 0 && index + 1 < before.size()) {
                 successor = before.get(index + 1);
             }
             queueRepository.removeFromQueue(episodeId);
+            syncPlaylist();
             if (episodeId != currentEpisodeId) {
                 return;
             }
@@ -583,6 +682,7 @@ public final class PlaybackController {
     /** 队列操作：拖动排序。 */
     public void moveInQueue(int fromIndex, int toIndex) {
         queueRepository.moveInQueue(fromIndex, toIndex);
+        syncPlaylist();
     }
 
     /** 队列操作：清空队列并停止播放。 */
@@ -594,7 +694,7 @@ public final class PlaybackController {
     /** 播放队列中的下一项；没有下一项时停止播放并保存进度。 */
     public void playNextInQueue() {
         backgroundRunner.execute(() -> {
-            List<QueueEntry> queue = queueRepository.getQueue();
+            List<QueueEntry> queue = queueRepository.getCommittedQueue();
             int index = indexOf(queue, currentEpisodeId);
             QueueEntry next = null;
             if (index >= 0 && index + 1 < queue.size()) {
@@ -608,6 +708,27 @@ public final class PlaybackController {
                     stopPlayback();
                 }
             });
+        });
+    }
+
+    /**
+     * 播放队列中的上一项；没有上一项时保持当前播放。
+     *
+     * <p>供通知栏按钮、耳机媒体键与锁屏控件调用。
+     */
+    public void playPreviousInQueue() {
+        backgroundRunner.execute(() -> {
+            List<QueueEntry> queue = queueRepository.getCommittedQueue();
+            int index = indexOf(queue, currentEpisodeId);
+            QueueEntry previous = null;
+            if (index > 0) {
+                previous = queue.get(index - 1);
+            }
+            final QueueEntry target = previous;
+            if (target == null) {
+                return;
+            }
+            mainExecutor.execute(() -> playEpisode(target.getEpisodeId(), 0L));
         });
     }
 
@@ -863,6 +984,150 @@ public final class PlaybackController {
         playNextInQueue();
     }
 
+    /**
+     * 播放器在播放列表内自动推进到下一项。
+     *
+     * <p>当前剧集已播完：落库并标记完成，然后切换到新的当前剧集。
+     *
+     * @param episodeId 新的播放项对应的剧集 id
+     */
+    private void handleMediaItemAdvanced(long episodeId) {
+        final long finishedEpisodeId = currentEpisodeId;
+        if (finishedEpisodeId <= 0L || episodeId <= 0L || episodeId == finishedEpisodeId) {
+            return;
+        }
+        // 播放器已经推进到下一项，此期间不能用新项的位置覆盖旧项的进度。
+        episodeAdvancing = true;
+        long duration = episodeDuration();
+        long position = progressSaver.getPositionMs();
+        if (duration > 0L) {
+            position = duration;
+        }
+        if (!completionHandled) {
+            completionHandled = true;
+            final long finalDuration = duration;
+            final long finalPosition = position;
+            backgroundRunner.execute(() -> progressRepository.save(finishedEpisodeId,
+                    finalPosition, finalDuration, true));
+        }
+        backgroundRunner.execute(() -> {
+            Episode episode = episodeRepository.findEpisodeById(episodeId);
+            if (episode == null) {
+                episodeAdvancing = false;
+                return;
+            }
+            Feed feed = feedRepository.findFeedById(episode.feedId);
+            final String feedTitle = feed == null ? null : feed.title;
+            final String feedImage = feed == null ? null : feed.imageUrl;
+            mainExecutor.execute(() -> {
+                episodeAdvancing = false;
+                currentEpisode = episode;
+                currentEpisodeId = episode.id;
+                currentFeedTitle = feedTitle;
+                currentArtworkUrl = artworkOf(episode, feedImage);
+                currentError = null;
+                userPaused = false;
+                completionHandled = false;
+                outroHandled = false;
+                pausedPositionMs = 0L;
+                publishState();
+                loadChapters(episode);
+                loadTranscript(episode);
+            });
+        });
+    }
+
+    // ------------------------------------------------------------ 播放列表
+
+    /**
+     * 按队列顺序组装播放列表。
+     *
+     * <p>播放列表与持久化队列保持一致：媒体会话据此提供完整时间线，
+     * 上一条 / 下一条与系统媒体控件才能正确导航。
+     *
+     * @param current   当前剧集
+     * @param feedTitle 当前订阅标题
+     * @param feedImage 当前订阅封面
+     */
+    private List<PlaybackMediaItem> buildPlaylist(Episode current, String feedTitle, String feedImage) {
+        List<PlaybackMediaItem> playlist = new ArrayList<>();
+        if (current == null) {
+            return playlist;
+        }
+        List<QueueEntry> queue = queueRepository.getCommittedQueue();
+        for (QueueEntry entry : queue) {
+            Episode episode = episodeRepository.findEpisodeById(entry.getEpisodeId());
+            if (episode == null) {
+                continue;
+            }
+            String localPath = episodeRepository.findLocalFilePath(episode.id);
+            MediaSourceType type = MediaSourceResolver.resolve(episode, localPath);
+            if (!type.isPlayable()) {
+                continue;
+            }
+            Feed feed = feedRepository.findFeedById(episode.feedId);
+            playlist.add(new PlaybackMediaItem(episode.id, episode.title,
+                    feed == null ? "" : feed.title,
+                    artworkOf(episode, feed == null ? null : feed.imageUrl),
+                    MediaSourceResolver.resolveUri(episode, type, localPath),
+                    MediaSourceResolver.resolveMimeType(episode, type)));
+        }
+        if (indexOfEpisode(playlist, current.id) < 0) {
+            // 当前剧集不在队列中（例如刚被加入）：放在队首，保证播放列表与播放内容一致。
+            playlist.add(0, currentItem(current, feedTitle, feedImage));
+        }
+        return playlist;
+    }
+
+    /** 当前剧集对应的播放列表条目。 */
+    private PlaybackMediaItem currentItem(Episode current, String feedTitle, String feedImage) {
+        String localPath = episodeRepository.findLocalFilePath(current.id);
+        MediaSourceType type = MediaSourceResolver.resolve(current, localPath);
+        return new PlaybackMediaItem(current.id, current.title,
+                feedTitle == null ? "" : feedTitle,
+                artworkOf(current, feedImage),
+                MediaSourceResolver.resolveUri(current, type, localPath),
+                MediaSourceResolver.resolveMimeType(current, type));
+    }
+
+    /** 队列变化后同步播放列表，不打断当前播放。 */
+    private void syncPlaylist() {
+        if (gateway == null || currentEpisode == null) {
+            return;
+        }
+        final Episode current = currentEpisode;
+        final String feedTitle = currentFeedTitle;
+        final String feedImage = currentArtworkUrl;
+        backgroundRunner.execute(() -> {
+            List<PlaybackMediaItem> playlist = buildPlaylist(current, feedTitle, feedImage);
+            int index = indexOfEpisode(playlist, current.id);
+            mainExecutor.execute(() -> {
+                if (gateway == null) {
+                    return;
+                }
+                gateway.updatePlaylist(playlist, index);
+            });
+        });
+    }
+
+    /** 播放列表中剧集 id 的下标；不存在时返回 -1。 */
+    private static int indexOfEpisode(List<PlaybackMediaItem> items, long episodeId) {
+        for (int i = 0; i < items.size(); i++) {
+            if (items.get(i).getEpisodeId() == episodeId) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /** 剧集封面：优先剧集自带封面，其次订阅封面。 */
+    private static String artworkOf(Episode episode, String feedImage) {
+        if (episode != null && episode.imageUrl != null && !episode.imageUrl.trim().isEmpty()) {
+            return episode.imageUrl;
+        }
+        return feedImage;
+    }
+
     /** 标记当前剧集已完成。 */
     private void markCompleted(long durationMs) {
         if (currentEpisodeId <= 0L) {
@@ -875,7 +1140,7 @@ public final class PlaybackController {
 
     /** 立即保存进度。 */
     private void saveProgressNow() {
-        if (currentEpisodeId <= 0L || gateway == null) {
+        if (currentEpisodeId <= 0L || gateway == null || episodeAdvancing) {
             return;
         }
         long position = gateway.getPositionMs();

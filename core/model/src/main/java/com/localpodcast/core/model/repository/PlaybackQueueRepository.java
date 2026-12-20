@@ -20,6 +20,14 @@ public interface PlaybackQueueRepository {
     List<QueueEntry> getQueue();
 
     /**
+     * 读取队列（阻塞读，并等待此前提交的写操作落库）。
+     *
+     * <p>队列写入是异步的，"写后立即读"的场景（例如装载播放列表）必须使用本方法，
+     * 否则可能读到尚未落库的旧队列。
+     */
+    List<QueueEntry> getCommittedQueue();
+
+    /**
      * 立即播放：清空队列并把该剧集作为唯一队列项。
      */
     void replaceQueue(long episodeId);
