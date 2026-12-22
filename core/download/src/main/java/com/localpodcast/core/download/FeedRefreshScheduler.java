@@ -2,9 +2,7 @@ package com.localpodcast.core.download;
 
 import android.content.Context;
 
-import androidx.work.Constraints;
 import androidx.work.ExistingPeriodicWorkPolicy;
-import androidx.work.NetworkType;
 import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 
@@ -16,7 +14,7 @@ import java.util.function.Supplier;
 /**
  * 后台定时刷新调度器。
  *
- * <p>使用唯一周期任务（unique periodic work），网络已连接才执行；设置变更时重新调度，
+ * <p>使用唯一周期任务（unique periodic work）；设置变更时重新调度，
  * 关闭时取消任务。任务持久化在 WorkManager 中，重启 App 后仍然生效。
  * WorkManager 采用延迟获取，避免依赖注入阶段就强制初始化后台任务框架。
  */
@@ -74,16 +72,15 @@ public final class FeedRefreshScheduler {
     }
 
     /**
-     * 构造周期任务请求：网络已连接约束 + 指定间隔。
+     * 构造周期任务请求：指定间隔，不声明框架的网络约束。
+     *
+     * <p>框架的网络约束要求网络已被系统验证，在未验证的网络上永远不满足，
+     * 定时刷新会一直不执行；真正的网络失败由刷新过程自身记录并重试。
      */
     public PeriodicWorkRequest buildPeriodicRequest(RefreshInterval interval) {
         RefreshInterval target = interval == null ? RefreshInterval.DEFAULT : interval;
-        Constraints constraints = new Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build();
         return new PeriodicWorkRequest.Builder(FeedUpdateWorker.class,
                 target.getHours(), TimeUnit.HOURS)
-                .setConstraints(constraints)
                 .build();
     }
 

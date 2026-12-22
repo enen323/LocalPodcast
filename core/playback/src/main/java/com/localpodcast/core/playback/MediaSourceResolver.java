@@ -4,6 +4,8 @@ import com.localpodcast.core.model.Episode;
 import com.localpodcast.core.model.MediaKind;
 import com.localpodcast.core.model.MediaSourceType;
 
+import java.io.File;
+
 /**
  * 播放源选择：决定剧集以本地文件、网络流还是 HLS 音频流播放。
  *
@@ -28,6 +30,9 @@ public final class MediaSourceResolver {
     /**
      * 选择播放源。
      *
+     * <p>只有本地文件真实存在且可读时才选本地播放；下载记录为已完成但文件已被删除、
+     * 或路径不可读时，自动回落到在线 enclosure 流，不让失效的本地路径挡住播放。
+     *
      * @param episode        剧集
      * @param localFilePath  已下载完成的本地文件路径；没有时传 null
      */
@@ -38,7 +43,7 @@ public final class MediaSourceResolver {
         if (episode.mediaKind == MediaKind.VIDEO) {
             return MediaSourceType.VIDEO_UNSUPPORTED;
         }
-        if (hasText(localFilePath)) {
+        if (isReadableLocalFile(localFilePath)) {
             return MediaSourceType.LOCAL_FILE;
         }
         String enclosure = trimToNull(episode.enclosureUrl);
@@ -67,7 +72,7 @@ public final class MediaSourceResolver {
             return null;
         }
         if (type == MediaSourceType.LOCAL_FILE) {
-            return hasText(localFilePath) ? localFilePath : null;
+            return isReadableLocalFile(localFilePath) ? localFilePath : null;
         }
         String enclosure = trimToNull(episode.enclosureUrl);
         if (enclosure != null && !isVideoMime(episode.mimeType)) {
@@ -181,6 +186,19 @@ public final class MediaSourceResolver {
             return MIME_HLS;
         }
         return null;
+    }
+
+    /** 本地文件是否存在且可读；目录、失效路径和不可读文件都不视为可用。 */
+    private static boolean isReadableLocalFile(String path) {
+        if (!hasText(path)) {
+            return false;
+        }
+        try {
+            File file = new File(path.trim());
+            return file.isFile() && file.canRead();
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private static boolean hasText(String value) {

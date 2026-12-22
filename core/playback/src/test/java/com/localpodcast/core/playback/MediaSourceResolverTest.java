@@ -17,13 +17,28 @@ import org.junit.Test;
 public class MediaSourceResolverTest {
 
     @Test
-    public void downloadedLocalFileTakesPriorityOverStream() {
+    public void downloadedLocalFileTakesPriorityOverStream() throws Exception {
+        java.io.File local = java.io.File.createTempFile("local", ".mp3");
+        local.deleteOnExit();
+        String path = local.getAbsolutePath();
         Episode episode = audioEpisode("https://example.com/a.mp3", "audio/mpeg");
 
-        MediaSourceType type = MediaSourceResolver.resolve(episode, "/data/a.mp3");
+        MediaSourceType type = MediaSourceResolver.resolve(episode, path);
 
         assertEquals(MediaSourceType.LOCAL_FILE, type);
-        assertEquals("/data/a.mp3", MediaSourceResolver.resolveUri(episode, type, "/data/a.mp3"));
+        assertEquals(path, MediaSourceResolver.resolveUri(episode, type, path));
+    }
+
+    @Test
+    public void missingLocalFileFallsBackToTheOnlineStream() {
+        Episode episode = audioEpisode("https://example.com/a.mp3", "audio/mpeg");
+
+        MediaSourceType type = MediaSourceResolver.resolve(episode,
+                "/data/podcasts/deleted-episode.mp3");
+
+        assertEquals(MediaSourceType.STREAM, type);
+        assertEquals("https://example.com/a.mp3",
+                MediaSourceResolver.resolveUri(episode, type, "/data/podcasts/deleted-episode.mp3"));
     }
 
     @Test

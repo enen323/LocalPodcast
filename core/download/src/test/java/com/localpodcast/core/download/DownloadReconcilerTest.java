@@ -11,6 +11,9 @@ import android.content.Context;
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import androidx.room.Room;
 import androidx.test.core.app.ApplicationProvider;
+import androidx.work.Configuration;
+import androidx.work.WorkManager;
+import androidx.work.testing.WorkManagerTestInitHelper;
 
 import com.localpodcast.core.common.concurrent.SerialWriteQueue;
 import com.localpodcast.core.database.AppDatabase;
@@ -53,11 +56,15 @@ public class DownloadReconcilerTest {
     private DownloadFileStore fileStore;
     private DownloadReconciler reconciler;
     private DownloadTestSupport.FixedClock clock;
+    private WorkManager workManager;
     private long feedId;
 
     @Before
     public void setUp() throws IOException {
         Context context = ApplicationProvider.getApplicationContext();
+        WorkManagerTestInitHelper.initializeTestWorkManager(context,
+                new Configuration.Builder().setMinimumLoggingLevel(android.util.Log.DEBUG).build());
+        workManager = WorkManager.getInstance(context);
         database = Room.inMemoryDatabaseBuilder(context, AppDatabase.class)
                 .allowMainThreadQueries()
                 .build();
@@ -65,7 +72,8 @@ public class DownloadReconcilerTest {
         clock = new DownloadTestSupport.FixedClock(2_000_000L);
         repository = new DownloadRepositoryImpl(database, writeQueue, clock);
         fileStore = new DownloadFileStore(folder.newFolder("downloads"));
-        reconciler = new DownloadReconciler(repository, fileStore, clock);
+        reconciler = new DownloadReconciler(repository, fileStore, clock,
+                new DownloadScheduler(workManager));
 
         FeedEntity feed = new FeedEntity();
         feed.url = "https://example.com/feed.xml";

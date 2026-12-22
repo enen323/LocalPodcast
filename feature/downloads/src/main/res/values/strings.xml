@@ -6,6 +6,7 @@
     <string name="feature_downloads_usage_format">已用 %1$s / 配额 %2$s</string>
     <string name="feature_downloads_size_format">%1$s / %2$s</string>
     <string name="feature_downloads_state_queued">排队中</string>
+    <string name="feature_downloads_state_queued_reason">排队中：%1$s</string>
     <string name="feature_downloads_state_downloading">下载中</string>
     <string name="feature_downloads_state_paused">已暂停</string>
     <string name="feature_downloads_state_failed">下载失败</string>

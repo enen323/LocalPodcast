@@ -196,7 +196,8 @@ public final class DownloadRepositoryImpl implements DownloadRepository {
         if (task.localPath == null || task.localPath.trim().isEmpty()) {
             return null;
         }
-        return new File(task.localPath).exists() ? task.localPath : null;
+        File file = new File(task.localPath);
+        return file.isFile() && file.canRead() ? task.localPath : null;
     }
 
     // ------------------------------------------------------------ 状态写入
@@ -217,6 +218,27 @@ public final class DownloadRepositoryImpl implements DownloadRepository {
             task.state = DownloadState.QUEUED;
             task.updatedAt = now;
             task.errorMessage = null;
+            taskDao.upsert(task);
+            return null;
+        });
+    }
+
+    @Override
+    public void markQueuedWithReason(final long episodeId, final String reason, final long now) {
+        write(() -> {
+            DownloadTaskEntity task = taskDao.findByEpisode(episodeId);
+            if (task != null && task.state == DownloadState.COMPLETED) {
+                // 已完成的任务不因等待网络而回退到排队中。
+                return null;
+            }
+            if (task == null) {
+                task = new DownloadTaskEntity();
+                task.episodeId = episodeId;
+                task.createdAt = now;
+            }
+            task.state = DownloadState.QUEUED;
+            task.updatedAt = now;
+            task.errorMessage = reason;
             taskDao.upsert(task);
             return null;
         });

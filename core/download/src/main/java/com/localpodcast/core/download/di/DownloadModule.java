@@ -3,6 +3,7 @@ package com.localpodcast.core.download.di;
 import android.content.Context;
 
 import com.localpodcast.core.common.time.Clock;
+import com.localpodcast.core.download.AndroidNetworkAvailability;
 import com.localpodcast.core.download.AutoCleanupService;
 import com.localpodcast.core.download.AutoDownloadService;
 import com.localpodcast.core.download.CleanupScheduler;
@@ -16,6 +17,7 @@ import com.localpodcast.core.download.DownloadTaskRunner;
 import com.localpodcast.core.download.DownloadWorkCanceller;
 import com.localpodcast.core.download.EpisodeDownloader;
 import com.localpodcast.core.download.FeedRefreshScheduler;
+import com.localpodcast.core.download.NetworkAvailability;
 import com.localpodcast.core.download.StatFsStorageSpaceChecker;
 import com.localpodcast.core.download.StorageSpaceChecker;
 import com.localpodcast.core.model.DownloadGuard;
@@ -85,6 +87,13 @@ public final class DownloadModule {
         return new DownloadScheduler(context);
     }
 
+    /** 网络可用性查询：下载任务在执行前据此判断能否开始下载。 */
+    @Provides
+    @Singleton
+    public static NetworkAvailability provideNetworkAvailability(@ApplicationContext Context context) {
+        return new AndroidNetworkAvailability(context);
+    }
+
     /** 下载名额释放信号。 */
     @Provides
     @Singleton
@@ -108,12 +117,13 @@ public final class DownloadModule {
         return new DownloadQuotaManager(repository, fileStore, guard, clock);
     }
 
-    /** 启动对账与孤儿清理。 */
+    /** 启动对账、孤儿清理与排队任务重新调度。 */
     @Provides
     @Singleton
     public static DownloadReconciler provideDownloadReconciler(DownloadRepository repository,
-                                                               DownloadFileStore fileStore, Clock clock) {
-        return new DownloadReconciler(repository, fileStore, clock);
+                                                               DownloadFileStore fileStore, Clock clock,
+                                                               DownloadScheduler scheduler) {
+        return new DownloadReconciler(repository, fileStore, clock, scheduler);
     }
 
     /** 自动清理。 */

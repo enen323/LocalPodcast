@@ -268,7 +268,8 @@ public final class EpisodeRepositoryImpl implements EpisodeRepository {
             return false;
         }
         try {
-            return new File(path).exists();
+            File file = new File(path);
+            return file.isFile() && file.canRead();
         } catch (RuntimeException e) {
             return false;
         }

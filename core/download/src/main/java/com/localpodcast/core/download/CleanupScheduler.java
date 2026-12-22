@@ -2,9 +2,7 @@ package com.localpodcast.core.download;
 
 import android.content.Context;
 
-import androidx.work.Constraints;
 import androidx.work.ExistingPeriodicWorkPolicy;
-import androidx.work.NetworkType;
 import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
 
@@ -55,13 +53,14 @@ public final class CleanupScheduler {
         workManager.cancelUniqueWork(UNIQUE_WORK_NAME);
     }
 
-    /** 构造周期任务请求。 */
+    /**
+     * 构造周期任务请求：不声明框架的网络约束。
+     *
+     * <p>框架的网络约束要求网络已被系统验证，在未验证的网络上永远不满足，
+     * 维护任务会一直不执行；对账与清理本身不依赖网络。
+     */
     public PeriodicWorkRequest buildPeriodicRequest() {
-        Constraints constraints = new Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build();
         return new PeriodicWorkRequest.Builder(CleanupWorker.class, INTERVAL_HOURS, TimeUnit.HOURS)
-                .setConstraints(constraints)
                 .build();
     }
 

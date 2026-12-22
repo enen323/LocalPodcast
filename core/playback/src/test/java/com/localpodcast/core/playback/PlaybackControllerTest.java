@@ -95,15 +95,18 @@ public class PlaybackControllerTest {
     }
 
     @Test
-    public void downloadedFileIsPreferredOverNetworkStream() {
+    public void downloadedFileIsPreferredOverNetworkStream() throws Exception {
+        java.io.File local = java.io.File.createTempFile("local", ".mp3");
+        local.deleteOnExit();
+        String path = local.getAbsolutePath();
         registerEpisode(1L, "https://example.com/a.mp3", "audio/mpeg");
-        when(episodeRepository.findLocalFilePath(1L)).thenReturn("/data/local/a.mp3");
+        when(episodeRepository.findLocalFilePath(1L)).thenReturn(path);
         when(episodeRepository.checkLocalMedia(1L))
-                .thenReturn(LocalMediaCheck.available("/data/local/a.mp3"));
+                .thenReturn(LocalMediaCheck.available(path));
 
         controller.playNow(1L);
 
-        assertEquals("/data/local/a.mp3", gateway.preparedUri());
+        assertEquals(path, gateway.preparedUri());
     }
 
     @Test

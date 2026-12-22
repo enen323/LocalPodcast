@@ -94,15 +94,18 @@ public class PlaybackOnlineStreamTest {
     }
 
     @Test
-    public void localFileIsPreferredOverTheOnlineStream() {
+    public void localFileIsPreferredOverTheOnlineStream() throws Exception {
+        java.io.File local = java.io.File.createTempFile("local", ".mp3");
+        local.deleteOnExit();
+        String path = local.getAbsolutePath();
         registerEpisode(1L, "https://example.com/a.mp3", "audio/mpeg");
         when(episodeRepository.checkLocalMedia(1L))
-                .thenReturn(LocalMediaCheck.available("/data/local/a.mp3"));
-        when(episodeRepository.findLocalFilePath(1L)).thenReturn("/data/local/a.mp3");
+                .thenReturn(LocalMediaCheck.available(path));
+        when(episodeRepository.findLocalFilePath(1L)).thenReturn(path);
 
         controller.playNow(1L);
 
-        assertEquals("/data/local/a.mp3", gateway.preparedUri());
+        assertEquals(path, gateway.preparedUri());
         assertEquals("本地文件的 MIME 由文件名推导", "audio/mpeg", gateway.preparedMimeType());
         assertEquals(MediaSourceType.LOCAL_FILE, controller.getCurrentSourceType());
     }

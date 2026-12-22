@@ -77,6 +77,13 @@ public interface DownloadRepository {
     /** 标记为排队中；已有任务不会被重置（保留重试计数与已下载字节）。 */
     void markQueued(long episodeId, long now);
 
+    /**
+     * 标记为排队中并记录原因（例如等待网络）。
+     *
+     * <p>已有任务不会被重置（保留重试计数与已下载字节）；已经完成的任务保持完成状态。
+     */
+    void markQueuedWithReason(long episodeId, String reason, long now);
+
     /** 标记为下载中。 */
     void markDownloading(long episodeId, long now);
 

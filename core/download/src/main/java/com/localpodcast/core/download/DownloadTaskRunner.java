@@ -122,6 +122,15 @@ public final class DownloadTaskRunner {
     }
 
     /**
+     * 标记为等待网络：任务保持排队状态并记录原因，等网络恢复后由后台任务框架重新执行。
+     *
+     * <p>不会消耗重试次数：网络不可用不是下载本身的失败。
+     */
+    public void markWaitingForNetwork(long episodeId, String message) {
+        repository.markQueuedWithReason(episodeId, message, clock.nowMillis());
+    }
+
+    /**
      * 准入控制：等待并发名额与排队顺序都满足后才开始下载。
      */
     private boolean admit(long episodeId) {

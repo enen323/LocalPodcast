@@ -20,6 +20,9 @@ import java.util.Set;
  *   <li>文件系统中没有数据库记录的孤儿文件：直接清理。</li>
  * </ul>
  *
+ * <p>排队中的任务会被重新调度：刷新后台任务的请求，旧版本留下的、永远无法满足的
+ * 网络约束因此不会把任务永久卡在排队状态。
+ *
  * <p>同时把分片文件的实际大小同步到数据库，保证续传偏移与文件真实长度一致。
  */
 public final class DownloadReconciler {
@@ -31,6 +34,7 @@ public final class DownloadReconciler {
         private int missingFiles;
         private int orphanFilesDeleted;
         private int bytesSynced;
+        private int rescheduled;
 
         /** 被复位为排队中的任务数。 */
         public int getResetDownloading() {
@@ -51,16 +55,24 @@ public final class DownloadReconciler {
         public int getBytesSynced() {
             return bytesSynced;
         }
+
+        /** 重新调度的排队任务数。 */
+        public int getRescheduled() {
+            return rescheduled;
+        }
     }
 
     private final DownloadRepository repository;
     private final DownloadFileStore fileStore;
     private final Clock clock;
+    private final DownloadScheduler scheduler;
 
-    public DownloadReconciler(DownloadRepository repository, DownloadFileStore fileStore, Clock clock) {
+    public DownloadReconciler(DownloadRepository repository, DownloadFileStore fileStore, Clock clock,
+                              DownloadScheduler scheduler) {
         this.repository = repository;
         this.fileStore = fileStore;
         this.clock = clock;
+        this.scheduler = scheduler;
     }
 
     /**
@@ -103,6 +115,10 @@ public final class DownloadReconciler {
             }
         }
 
+        // 重新调度排队中的任务：刷新后台任务的请求（旧版本留下的网络约束永远无法满足），
+        // 没有对应后台任务的排队记录也会重新获得调度。
+        report.rescheduled = rescheduleQueuedTasks();
+
         // 孤儿文件：文件系统中有、数据库中无对应记录。
         for (File file : fileStore.listFiles()) {
             long episodeId = DownloadFileStore.episodeIdOf(file);
@@ -113,5 +129,28 @@ public final class DownloadReconciler {
             }
         }
         return report;
+    }
+
+    /**
+     * 重新调度排队中的下载任务。
+     *
+     * @return 重新调度的任务数量
+     */
+    private int rescheduleQueuedTasks() {
+        if (scheduler == null) {
+            return 0;
+        }
+        List<Long> queued = repository.findQueuedEpisodeIds();
+        for (Long episodeId : queued) {
+            if (episodeId == null) {
+                continue;
+            }
+            try {
+                scheduler.enqueue(episodeId);
+            } catch (RuntimeException ignored) {
+                // 调度失败不影响其它任务的重新调度
+            }
+        }
+        return queued.size();
     }
 }

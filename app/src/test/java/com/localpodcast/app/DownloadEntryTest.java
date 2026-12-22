@@ -5,6 +5,10 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkInfo;
 import android.os.Looper;
 
 import androidx.hilt.work.HiltWorkerFactory;
@@ -29,6 +33,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowConnectivityManager;
+import org.robolectric.shadows.ShadowNetwork;
+import org.robolectric.shadows.ShadowNetworkInfo;
 import org.robolectric.shadows.ShadowStatFs;
 
 import static org.robolectric.Shadows.shadowOf;
@@ -83,6 +90,20 @@ public class DownloadEntryTest {
         WorkManagerTestInitHelper.initializeTestWorkManager(context,
                 new Configuration.Builder().setWorkerFactory(workerFactory).build(),
                 WorkManagerTestInitHelper.ExecutorsMode.PRESERVE_EXECUTORS);
+        // 下载 Worker 在真正发起请求前会检查网络是否可用；为测试环境准备一个已连接网络。
+        ConnectivityManager connectivity =
+                (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        ShadowConnectivityManager shadowConnectivity = shadowOf(connectivity);
+        Network network = ShadowNetwork.newInstance(1);
+        NetworkInfo info = ShadowNetworkInfo.newInstance(
+                NetworkInfo.DetailedState.CONNECTED,
+                ConnectivityManager.TYPE_WIFI, 0, true, NetworkInfo.State.CONNECTED);
+        shadowConnectivity.addNetwork(network, info);
+        shadowConnectivity.setActiveNetworkInfo(info);
+        NetworkCapabilities capabilities = new NetworkCapabilities();
+        shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        shadowOf(capabilities).addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED);
+        shadowConnectivity.setNetworkCapabilities(network, capabilities);
         server = new MockWebServer();
         server.start();
         worker = Executors.newSingleThreadExecutor();

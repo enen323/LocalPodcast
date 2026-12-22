@@ -65,8 +65,9 @@ public class FeedRefreshSchedulerTest {
     }
 
     @Test
-    public void periodicRequestRequiresConnectedNetwork() {
-        assertEquals(NetworkType.CONNECTED,
+    public void periodicRequestDoesNotDeclareAWorkManagerNetworkConstraint() {
+        assertEquals("框架的网络约束要求网络已被系统验证，未验证的网络上定时刷新会一直不执行",
+                NetworkType.NOT_REQUIRED,
                 scheduler.buildPeriodicRequest(RefreshInterval.DEFAULT)
                         .getWorkSpec().constraints.getRequiredNetworkType());
     }
@@ -80,7 +81,8 @@ public class FeedRefreshSchedulerTest {
 
         assertEquals(1, infos.size());
         assertEquals(WorkInfo.State.ENQUEUED, infos.get(0).getState());
-        assertEquals(NetworkType.CONNECTED, infos.get(0).getConstraints().getRequiredNetworkType());
+        assertEquals(NetworkType.NOT_REQUIRED,
+                infos.get(0).getConstraints().getRequiredNetworkType());
     }
 
     @Test

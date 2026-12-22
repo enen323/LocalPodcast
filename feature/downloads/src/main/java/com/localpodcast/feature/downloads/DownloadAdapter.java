@@ -127,7 +127,11 @@ public class DownloadAdapter extends ListAdapter<DownloadTaskItem, DownloadAdapt
             String error = item.getErrorMessage();
             switch (item.getState()) {
                 case QUEUED:
-                    return context.getString(R.string.feature_downloads_state_queued);
+                    // 排队中的任务可能因为网络条件不满足而等待：把原因一并显示，
+                    // 避免任务停在排队中时界面看不出所以然。
+                    return error == null || error.isEmpty()
+                            ? context.getString(R.string.feature_downloads_state_queued)
+                            : context.getString(R.string.feature_downloads_state_queued_reason, error);
                 case DOWNLOADING:
                     return context.getString(R.string.feature_downloads_state_downloading);
                 case PAUSED:

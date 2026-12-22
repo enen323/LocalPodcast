@@ -203,6 +203,33 @@ public final class DownloadTestSupport {
         }
     }
 
+    /** 可注入的网络可用性。 */
+    public static final class FakeNetworkAvailability implements NetworkAvailability {
+
+        private boolean connected = true;
+        private boolean unmetered = true;
+
+        /** 设置网络是否可用。 */
+        public void setConnected(boolean value) {
+            connected = value;
+        }
+
+        /** 设置当前网络是否不计费。 */
+        public void setUnmetered(boolean value) {
+            unmetered = value;
+        }
+
+        @Override
+        public boolean isConnected() {
+            return connected;
+        }
+
+        @Override
+        public boolean isUnmetered() {
+            return unmetered;
+        }
+    }
+
     /** 可注入的设备空间。 */
     public static final class FakeStorageSpaceChecker implements StorageSpaceChecker {
 

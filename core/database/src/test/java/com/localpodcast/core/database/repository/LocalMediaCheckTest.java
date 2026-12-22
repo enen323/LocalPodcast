@@ -128,6 +128,18 @@ public class LocalMediaCheckTest {
     }
 
     @Test
+    public void aDirectoryPathIsNotTreatedAsAvailableLocalMedia() {
+        long episodeId = insertEpisode();
+        upsertDownloadTask(episodeId, DownloadState.COMPLETED,
+                context.getCacheDir().getAbsolutePath());
+
+        LocalMediaCheck check = repository.checkLocalMedia(episodeId);
+
+        assertTrue(check.isMissing());
+        assertFalse(check.isAvailable());
+    }
+
+    @Test
     public void anEpisodeWithoutDownloadRecordIsReportedAsNone() {
         long episodeId = insertEpisode();
 

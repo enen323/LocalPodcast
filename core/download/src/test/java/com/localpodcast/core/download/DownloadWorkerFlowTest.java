@@ -62,6 +62,7 @@ public class DownloadWorkerFlowTest {
     private DownloadTestSupport.FakeDownloadGuard guard;
     private DownloadFileStore fileStore;
     private DownloadTaskRunner runner;
+    private DownloadTestSupport.FakeNetworkAvailability network;
     private MockWebServer server;
     private OkHttpClient client;
     private long feedId;
@@ -80,6 +81,7 @@ public class DownloadWorkerFlowTest {
         spaceChecker = new DownloadTestSupport.FakeStorageSpaceChecker(Long.MAX_VALUE);
         guard = new DownloadTestSupport.FakeDownloadGuard();
         fileStore = new DownloadFileStore(folder.newFolder("downloads"));
+        network = new DownloadTestSupport.FakeNetworkAvailability();
         server = new MockWebServer();
         server.start();
         client = new OkHttpClient.Builder()
@@ -189,7 +191,7 @@ public class DownloadWorkerFlowTest {
                     public ListenableWorker createWorker(@NonNull Context appContext,
                                                        @NonNull String workerClassName,
                                                        @NonNull WorkerParameters parameters) {
-                        return new DownloadWorker(appContext, parameters, runner);
+                        return new DownloadWorker(appContext, parameters, runner, network);
                     }
                 })
                 .build();
