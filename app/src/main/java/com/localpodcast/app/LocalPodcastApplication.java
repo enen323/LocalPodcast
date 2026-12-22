@@ -5,6 +5,7 @@ import android.app.Application;
 import androidx.annotation.NonNull;
 import androidx.hilt.work.HiltWorkerFactory;
 import androidx.work.Configuration;
+import androidx.work.WorkManager;
 
 import com.localpodcast.core.download.AutoDownloadService;
 import com.localpodcast.core.download.CleanupScheduler;
@@ -60,9 +61,30 @@ public class LocalPodcastApplication extends Application implements Configuratio
     @Override
     public void onCreate() {
         super.onCreate();
+        initializeWorkManager();
         restorePeriodicRefresh();
         registerAutoDownload();
         scheduleMaintenance();
+    }
+
+    /**
+     * 用应用的 Hilt WorkerFactory 初始化后台任务框架。
+     *
+     * <p>清单中已移除框架自带的默认初始化器：默认初始化器会在 ContentProvider 阶段
+     * 用默认配置初始化框架，应用提供的 {@link Configuration.Provider} 不会被读取，
+     * {@code @HiltWorker}（下载、刷新、维护任务）因此无法被创建，
+     * 入队的下载任务会一直停在排队状态。
+     *
+     * <p>此处位于依赖注入之后，WorkerFactory 已经注入完成。
+     */
+    private void initializeWorkManager() {
+        try {
+            if (!WorkManager.isInitialized()) {
+                WorkManager.initialize(this, getWorkManagerConfiguration());
+            }
+        } catch (RuntimeException e) {
+            // 初始化失败时不阻断应用启动：后续访问会按应用提供的配置重新初始化。
+        }
     }
 
     /**

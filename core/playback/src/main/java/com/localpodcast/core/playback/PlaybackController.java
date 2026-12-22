@@ -478,7 +478,7 @@ public final class PlaybackController {
             String localPath = localMedia.isAvailable() ? localMedia.getLocalPath() : null;
             MediaSourceType sourceType = MediaSourceResolver.resolve(episode, localPath);
             String uri = MediaSourceResolver.resolveUri(episode, sourceType, localPath);
-            String mimeType = MediaSourceResolver.resolveMimeType(episode, sourceType);
+            String mimeType = MediaSourceResolver.resolveMimeType(episode, sourceType, localPath);
             long resumeMs = requestedStartMs > 0L
                     ? requestedStartMs
                     : PlaybackCompletionPolicy.resumePositionMs(progress);
@@ -1161,7 +1161,7 @@ public final class PlaybackController {
                     feed == null ? "" : feed.title,
                     artworkOf(episode, feed == null ? null : feed.imageUrl),
                     MediaSourceResolver.resolveUri(episode, type, localPath),
-                    MediaSourceResolver.resolveMimeType(episode, type)));
+                    MediaSourceResolver.resolveMimeType(episode, type, localPath)));
         }
         if (indexOfEpisode(playlist, current.id) < 0) {
             // 当前剧集不在队列中（例如刚被加入）：放在队首，保证播放列表与播放内容一致。
@@ -1178,7 +1178,7 @@ public final class PlaybackController {
                 feedTitle == null ? "" : feedTitle,
                 artworkOf(current, feedImage),
                 MediaSourceResolver.resolveUri(current, type, localPath),
-                MediaSourceResolver.resolveMimeType(current, type));
+                MediaSourceResolver.resolveMimeType(current, type, localPath));
     }
 
     /** 队列变化后同步播放列表，不打断当前播放。 */

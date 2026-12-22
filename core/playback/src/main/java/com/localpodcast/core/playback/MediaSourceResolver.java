@@ -81,11 +81,27 @@ public final class MediaSourceResolver {
      * 解析播放使用的 MIME 类型。
      */
     public static String resolveMimeType(Episode episode, MediaSourceType type) {
+        return resolveMimeType(episode, type, null);
+    }
+
+    /**
+     * 解析播放使用的 MIME 类型。
+     *
+     * <p>本地文件按实际文件名推导 MIME，扩展名未知时返回 null，
+     * 由播放器按文件内容自行识别。
+     *
+     * @param episode        剧集
+     * @param type           播放源类型
+     * @param localFilePath  已下载完成的本地文件路径；没有时传 null
+     */
+    public static String resolveMimeType(Episode episode, MediaSourceType type,
+                                         String localFilePath) {
         if (type == MediaSourceType.HLS_STREAM) {
             return MIME_HLS;
         }
         if (type == MediaSourceType.LOCAL_FILE) {
-            return guessLocalMimeType(resolveUri(episode, type, null));
+            String path = hasText(localFilePath) ? localFilePath : resolveUri(episode, type, null);
+            return guessLocalMimeType(path);
         }
         if (episode != null && hasText(episode.mimeType)) {
             return episode.mimeType.trim();

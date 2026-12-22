@@ -1,5 +1,7 @@
 package com.localpodcast.feature.downloads;
 
+import android.os.Looper;
+
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
@@ -46,8 +48,8 @@ public class DownloadsViewModel extends ViewModel {
             new MutableLiveData<>(DownloadFilter.ALL);
 
     private List<DownloadTaskItem> allTasks = Collections.emptyList();
-    private long usedBytes;
-    private long quotaBytes = DownloadSettings.DEFAULT_QUOTA_BYTES;
+    private volatile long usedBytes;
+    private volatile long quotaBytes = DownloadSettings.DEFAULT_QUOTA_BYTES;
 
     @Inject
     public DownloadsViewModel(DownloadRepository repository, DownloadService downloadService,
@@ -165,7 +167,22 @@ public class DownloadsViewModel extends ViewModel {
                 filtered.add(task);
             }
         }
-        state.setValue(new DownloadsUiState(Boolean.TRUE.equals(loading.getValue()),
+        publishState(new DownloadsUiState(Boolean.TRUE.equals(loading.getValue()),
                 Collections.unmodifiableList(filtered), usedBytes, quotaBytes));
+    }
+
+    /**
+     * 发布界面状态。
+     *
+     * <p>状态可能在后台线程重建（读取配额、任务列表变化），此时必须用
+     * {@code postValue} 发布：{@code setValue} 只允许在主线程调用，
+     * 在后台线程调用会抛出异常并导致进程崩溃。
+     */
+    private void publishState(DownloadsUiState next) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            state.setValue(next);
+        } else {
+            state.postValue(next);
+        }
     }
 }
