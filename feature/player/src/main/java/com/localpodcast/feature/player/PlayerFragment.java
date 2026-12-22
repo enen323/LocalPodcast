@@ -171,10 +171,9 @@ public class PlayerFragment extends Fragment {
         long duration = state.getDurationMs();
         binding.durationText.setText(DurationText.formatShort(duration));
         binding.positionText.setText(DurationText.formatShort(state.getPositionMs()));
-        binding.seekSlider.setValueTo(Math.max(1f, duration / 1000f));
+        binding.seekSlider.setValueTo(SeekSliderValues.valueTo(duration));
         if (!userSeeking) {
-            binding.seekSlider.setValue(Math.min(duration / 1000f,
-                    Math.max(0f, state.getPositionMs() / 1000f)));
+            binding.seekSlider.setValue(SeekSliderValues.value(state.getPositionMs(), duration));
         }
 
         if (state.getError() == null) {
