@@ -1,0 +1,19 @@
+<resources>
+    <string name="feature_settings_title">设置</string>
+    <string name="feature_settings_message">默认倍速、下载配额、刷新间隔与自动清理策略功能尚未接入。</string>
+    <string name="feature_settings_section_download">下载</string>
+    <string name="feature_settings_section_cleanup">自动清理</string>
+    <string name="feature_settings_change">修改</string>
+    <string name="feature_settings_quota">下载配额</string>
+    <string name="feature_settings_quota_value">%1$s</string>
+    <string name="feature_settings_quota_hint">超出配额时会按最近最少使用自动淘汰已完成的下载。</string>
+    <string name="feature_settings_auto_download_wifi_only">自动下载仅在 Wi-Fi 下执行</string>
+    <string name="feature_settings_auto_cleanup_enabled">开启自动清理</string>
+    <string name="feature_settings_keep_unplayed">保留最近未听 %1$d 条</string>
+    <string name="feature_settings_delete_after_days">已播完保留 %1$d 天</string>
+    <string name="feature_settings_custom_value">自定义</string>
+    <string name="feature_settings_custom_mb_hint">请输入兆字节数（MB）</string>
+    <string name="feature_settings_confirm">确定</string>
+    <string name="feature_settings_cancel">取消</string>
+    <string name="feature_settings_invalid_number">请输入有效的数字</string>
+</resources>

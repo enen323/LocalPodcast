@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_subscriptions_title">订阅</string>
+    <string name="feature_subscriptions_add">添加订阅</string>
+    <string name="feature_subscriptions_add_title">添加订阅源</string>
+    <string name="feature_subscriptions_url_hint">订阅地址（http/https）</string>
+    <string name="feature_subscriptions_confirm">添加</string>
+    <string name="feature_subscriptions_cancel">取消</string>
+    <string name="feature_subscriptions_empty_title">还没有订阅</string>
+    <string name="feature_subscriptions_empty_message">添加一个订阅源，或从文件导入 OPML 订阅列表。</string>
+    <string name="feature_subscriptions_empty_filtered">该分类下暂无订阅</string>
+    <string name="feature_subscriptions_cover">订阅封面</string>
+    <string name="feature_subscriptions_all_caught_up">已全部收听</string>
+    <string name="feature_subscriptions_never_updated">尚未更新</string>
+    <string name="feature_subscriptions_updated_at">最近更新：%1$s</string>
+    <string name="feature_subscriptions_retry">重试</string>
+    <string name="feature_subscriptions_refresh">刷新</string>
+    <string name="feature_subscriptions_unsubscribe">取消订阅</string>
+    <string name="feature_subscriptions_unsubscribe_title">取消订阅</string>
+    <string name="feature_subscriptions_unsubscribe_message">取消订阅后会删除该订阅的剧集、进度、队列与已下载文件。</string>
+    <string name="feature_subscriptions_import_opml">导入 OPML</string>
+    <string name="feature_subscriptions_export_opml">导出 OPML</string>
+    <string name="feature_subscriptions_refresh_all">全部刷新</string>
+    <string name="feature_subscriptions_share_title">导出订阅</string>
+    <string name="feature_subscriptions_category_all">全部</string>
+    <string name="feature_subscriptions_opml_imported">导入完成：新增 %1$d，重复跳过 %2$d，失败 %3$d</string>
+    <string name="feature_subscriptions_opml_exported">已导出 %1$d 个订阅</string>
+    <string name="feature_subscriptions_opml_export_failed">导出失败</string>
+    <string name="feature_subscriptions_url_empty">订阅地址不能为空</string>
+</resources>

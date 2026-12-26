@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_refresh_all"
+        android:title="@string/feature_subscriptions_refresh_all"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_import_opml"
+        android:title="@string/feature_subscriptions_import_opml"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_export_opml"
+        android:title="@string/feature_subscriptions_export_opml"
+        app:showAsAction="never" />
+
+</menu>

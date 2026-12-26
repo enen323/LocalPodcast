@@ -1,0 +1,142 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.hilt.android)
+}
+
+android {
+    namespace 'com.localpodcast.app'
+    compileSdk 37
+    buildToolsVersion '37.0.0'
+
+    // 纯 Java 工程：不启用 Kotlin 编译
+    enableKotlin false
+
+    defaultConfig {
+        applicationId 'com.localpodcast.app'
+        minSdk 26
+        targetSdk 37
+        versionCode 1
+        versionName '0.1.0-M0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            versionNameSuffix '-debug'
+        }
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+
+    buildFeatures {
+        viewBinding true
+    }
+
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            returnDefaultValues = true
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += [
+                    'META-INF/AL2.0',
+                    'META-INF/LGPL2.1',
+                    'META-INF/DEPENDENCIES',
+                    'META-INF/LICENSE',
+                    'META-INF/LICENSE.txt',
+                    'META-INF/NOTICE',
+                    'META-INF/NOTICE.txt'
+            ]
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    // :core:*
+    implementation project(':core:common')
+    implementation project(':core:model')
+    implementation project(':core:database')
+    implementation project(':core:network')
+    implementation project(':core:parser')
+    implementation project(':core:playback')
+    implementation project(':core:download')
+
+    // :feature:*（:app 负责装配与跨 feature 导航）
+    implementation project(':feature:subscriptions')
+    implementation project(':feature:episodes')
+    implementation project(':feature:player')
+    implementation project(':feature:downloads')
+    implementation project(':feature:stats')
+    implementation project(':feature:settings')
+
+    // UI 基础
+    implementation libs.androidx.appcompat
+    implementation libs.androidx.core
+    implementation libs.androidx.fragment
+    implementation libs.androidx.constraintlayout
+    implementation libs.androidx.recyclerview
+    implementation libs.androidx.swiperefreshlayout
+    implementation libs.google.material
+    implementation libs.androidx.navigation.fragment
+    implementation libs.androidx.navigation.ui
+    implementation libs.androidx.lifecycle.viewmodel
+    implementation libs.androidx.lifecycle.livedata
+
+    // DI
+    implementation libs.hilt.android
+    annotationProcessor libs.hilt.android.compiler
+
+    // 本地存储
+    implementation libs.androidx.room.runtime
+    annotationProcessor libs.androidx.room.compiler
+    implementation libs.androidx.datastore.preferences
+    implementation libs.androidx.concurrent.futures
+
+    // 播放 / 后台任务
+    implementation libs.androidx.media3.exoplayer
+    implementation libs.androidx.media3.session
+    implementation libs.androidx.media3.datasource.okhttp
+    implementation libs.androidx.media3.exoplayer.hls
+    implementation libs.androidx.work.runtime
+    implementation libs.androidx.hilt.work
+    annotationProcessor libs.androidx.hilt.compiler
+
+    // 网络 / 图片 / HTML
+    implementation libs.okhttp
+    implementation libs.retrofit
+    implementation libs.retrofit.converter.gson
+    implementation libs.gson
+    implementation libs.glide
+    implementation libs.glide.okhttp3.integration
+    annotationProcessor libs.glide.compiler
+    implementation libs.jsoup
+
+    // 测试
+    testImplementation libs.junit
+    testImplementation libs.mockito.core
+    testImplementation libs.robolectric
+    testImplementation libs.androidx.test.core
+    testImplementation libs.androidx.test.ext.junit
+    testImplementation libs.androidx.test.espresso.core
+    testImplementation libs.androidx.arch.core.testing
+    testImplementation libs.androidx.work.testing
+    testImplementation libs.mockwebserver
+    testImplementation libs.hilt.android.testing
+    testAnnotationProcessor libs.hilt.android.compiler
+}

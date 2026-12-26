@@ -1,0 +1,279 @@
+package com.localpodcast.core.database;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import android.content.Context;
+import android.database.Cursor;
+import android.database.sqlite.SQLiteDatabase;
+
+import androidx.room.Room;
+import androidx.sqlite.db.SupportSQLiteDatabase;
+import androidx.test.core.app.ApplicationProvider;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.localpodcast.core.database.entity.FeedEntity;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * 数据库迁移单测：1 → 2 → 3 → 4 迁移后既有数据不丢失（DB-01）。
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34)
+public class MigrationTest {
+
+    private static final String DB_NAME = "migration-test.db";
+
+    private Context context;
+
+    @Before
+    public void setUp() {
+        context = ApplicationProvider.getApplicationContext();
+        context.deleteDatabase(DB_NAME);
+    }
+
+    @After
+    public void tearDown() {
+        context.deleteDatabase(DB_NAME);
+    }
+
+    @Test
+    public void exportedSchemaFilesExist() {
+        assertNotNull(schemaFile(1));
+        assertNotNull(schemaFile(2));
+        assertNotNull(schemaFile(3));
+        assertNotNull(schemaFile(4));
+    }
+
+    @Test
+    public void migrationFrom1To4KeepsExistingData() {
+        JsonObject schema = readSchema(1);
+
+        File databaseFile = context.getDatabasePath(DB_NAME);
+        createVersionDatabase(databaseFile, schema, 1);
+        seedVersion1Data(databaseFile);
+
+        AppDatabase database = openWithMigrations();
+        try {
+            // 触发打开与迁移
+            SupportSQLiteDatabase sqlite = database.getOpenHelper().getWritableDatabase();
+
+            FeedEntity feed = database.feedDao().findByUrl("https://example.com/feed.xml");
+            assertNotNull(feed);
+            assertEquals("旧订阅", feed.title);
+            assertEquals(1, database.episodeDao().getByFeed(feed.id).size());
+            assertEquals("旧剧集", database.episodeDao().getByFeed(feed.id).get(0).title);
+
+            // 新增字段使用迁移中的默认值
+            assertTrue(!feed.autoDownloadEnabled);
+            assertEquals(3, feed.autoDownloadLimit);
+            assertEquals(7, feed.autoDeleteAfterDays);
+            assertEquals(null, feed.playbackSpeedOverride);
+            assertEquals(null, feed.skipIntroMs);
+
+            // 收藏字段可用
+            long episodeId = database.episodeDao().getByFeed(feed.id).get(0).id;
+            database.episodeDao().updateFavorite(episodeId, true, 1_000L);
+            assertTrue(database.episodeDao().findById(episodeId).favorite);
+
+            // 新增的自动下载开启时间戳字段可用
+            assertEquals(null, feed.autoDownloadEnabledAt);
+
+            // 新增的按日聚合表可用
+            database.listeningStatsDailyDao().upsert(dailyEntity(1_000L, feed.id, "旧订阅"));
+
+            // identity hash 已更新为版本 4
+            try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals(readSchema(4).getAsJsonObject("database").get("identityHash").getAsString(),
+                        cursor.getString(0));
+            }
+        } finally {
+            database.close();
+        }
+    }
+
+    /**
+     * 版本 2 → 3：新增自动下载开启时间戳字段，既有数据不丢失。
+     */
+    @Test
+    public void migrationFrom2To3AddsAutoDownloadEnabledAt() {
+        JsonObject schema = readSchema(2);
+        File databaseFile = context.getDatabasePath(DB_NAME);
+        createVersionDatabase(databaseFile, schema, 2);
+        seedVersion1Data(databaseFile);
+
+        AppDatabase database = openWithMigrations();
+        try {
+            SupportSQLiteDatabase sqlite = database.getOpenHelper().getWritableDatabase();
+            FeedEntity feed = database.feedDao().findByUrl("https://example.com/feed.xml");
+            assertNotNull(feed);
+            assertEquals("旧订阅", feed.title);
+            assertEquals(null, feed.autoDownloadEnabledAt);
+
+            // 新字段可写入
+            database.feedDao().updateAutoDownload(feed.id, true, 5, 1234L, 2000L);
+            assertEquals(Long.valueOf(1234L),
+                    database.feedDao().findById(feed.id).autoDownloadEnabledAt);
+
+            try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals(readSchema(4).getAsJsonObject("database").get("identityHash").getAsString(),
+                        cursor.getString(0));
+            }
+        } finally {
+            database.close();
+        }
+    }
+
+    /**
+     * 版本 3 → 4：新增按本地日聚合的统计表，既有数据不丢失。
+     */
+    @Test
+    public void migrationFrom3To4AddsListeningStatsDailyTable() {
+        JsonObject schema = readSchema(3);
+        File databaseFile = context.getDatabasePath(DB_NAME);
+        createVersionDatabase(databaseFile, schema, 3);
+        seedVersion1Data(databaseFile);
+
+        AppDatabase database = openWithMigrations();
+        try {
+            SupportSQLiteDatabase sqlite = database.getOpenHelper().getWritableDatabase();
+
+            // 既有数据仍在
+            FeedEntity feed = database.feedDao().findByUrl("https://example.com/feed.xml");
+            assertNotNull(feed);
+            assertEquals("旧订阅", feed.title);
+            assertEquals(1, database.episodeDao().getByFeed(feed.id).size());
+
+            // 新表已创建并可写入
+            assertEquals(0, database.listeningStatsDailyDao().getAll().size());
+            database.listeningStatsDailyDao().upsert(dailyEntity(60_000L, feed.id, "旧订阅"));
+            assertEquals(1, database.listeningStatsDailyDao().getAll().size());
+            assertEquals(60_000L, database.listeningStatsDailyDao().getAll().get(0).listenedMs);
+
+            try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals(readSchema(4).getAsJsonObject("database").get("identityHash").getAsString(),
+                        cursor.getString(0));
+            }
+        } finally {
+            database.close();
+        }
+    }
+
+    /** 以完整迁移链打开数据库。 */
+    private AppDatabase openWithMigrations() {
+        return Room.databaseBuilder(context, AppDatabase.class, DB_NAME)
+                .addMigrations(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3,
+                        Migrations.MIGRATION_3_4)
+                .allowMainThreadQueries()
+                .build();
+    }
+
+    /** 构造一条按日聚合记录。 */
+    private static com.localpodcast.core.database.entity.ListeningStatsDailyEntity dailyEntity(
+            long listenedMs, long feedId, String feedTitle) {
+        com.localpodcast.core.database.entity.ListeningStatsDailyEntity entity =
+                new com.localpodcast.core.database.entity.ListeningStatsDailyEntity();
+        entity.dayStartMs = 1_700_000_000_000L;
+        entity.feedId = feedId;
+        entity.feedTitle = feedTitle;
+        entity.listenedMs = listenedMs;
+        return entity;
+    }
+
+    /** 用导出的 schema 手工建库。 */
+    private void createVersionDatabase(File file, JsonObject schema, int version) {
+        file.getParentFile().mkdirs();
+        SQLiteDatabase sqlite = SQLiteDatabase.openOrCreateDatabase(file, null);
+        try {
+            JsonArray entities = schema.getAsJsonObject("database").getAsJsonArray("entities");
+            for (JsonElement element : entities) {
+                JsonObject entity = element.getAsJsonObject();
+                String table = entity.get("tableName").getAsString();
+                String createSql = entity.get("createSql").getAsString()
+                        .replace("${TABLE_NAME}", table);
+                sqlite.execSQL(createSql);
+                JsonArray indices = entity.has("indices")
+                        ? entity.getAsJsonArray("indices") : new JsonArray();
+                for (JsonElement indexElement : indices) {
+                    String indexSql = indexElement.getAsJsonObject().get("createSql").getAsString()
+                            .replace("${TABLE_NAME}", table);
+                    sqlite.execSQL(indexSql);
+                }
+            }
+            sqlite.execSQL("CREATE TABLE IF NOT EXISTS room_master_table"
+                    + " (id INTEGER PRIMARY KEY,identity_hash TEXT)");
+            sqlite.execSQL("INSERT OR REPLACE INTO room_master_table (id, identity_hash) VALUES (42, ?)",
+                    new Object[]{schema.getAsJsonObject("database").get("identityHash").getAsString()});
+            sqlite.execSQL("PRAGMA user_version = " + version);
+        } finally {
+            sqlite.close();
+        }
+    }
+
+    private void seedVersion1Data(File file) {
+        SQLiteDatabase sqlite = SQLiteDatabase.openOrCreateDatabase(file, null);
+        try {
+            sqlite.execSQL("INSERT INTO feeds (id, url, title, site_url, description, image_url, author,"
+                    + " etag, last_modified, last_fetched_at, last_success_at, last_error, sort_order,"
+                    + " keep_updated, subscribed_at, updated_at)"
+                    + " VALUES (1, 'https://example.com/feed.xml', '旧订阅', NULL, NULL, NULL, NULL,"
+                    + " NULL, NULL, NULL, NULL, NULL, 0, 1, 100, 100)");
+            sqlite.execSQL("INSERT INTO episodes (id, feed_id, guid, title, link, description,"
+                    + " content_html, enclosure_url, mime_type, size_bytes, duration_ms, published_at,"
+                    + " image_url, chapters_url, transcript_url, transcript_type, media_kind,"
+                    + " alternate_url, alternate_mime_type, in_feed, added_at, updated_at)"
+                    + " VALUES (1, 1, 'old-guid', '旧剧集', NULL, NULL, NULL, NULL, NULL, NULL, NULL,"
+                    + " NULL, NULL, NULL, NULL, NULL, 'AUDIO', NULL, NULL, 1, 100, 100)");
+        } finally {
+            sqlite.close();
+        }
+    }
+
+    private JsonObject readSchema(int version) {
+        File file = schemaFile(version);
+        try (Reader reader = new InputStreamReader(new FileInputStream(file), StandardCharsets.UTF_8)) {
+            return new Gson().fromJson(reader, JsonObject.class);
+        } catch (Exception e) {
+            throw new IllegalStateException("无法读取 schema " + version, e);
+        }
+    }
+
+    /** 在工程目录中定位导出的 schema 文件。 */
+    private File schemaFile(int version) {
+        String relative = "core/database/schemas/com.localpodcast.core.database.AppDatabase/" + version + ".json";
+        File current = new File(System.getProperty("user.dir"));
+        for (int i = 0; i < 6 && current != null; i++) {
+            File candidate = new File(current, relative);
+            if (candidate.isFile()) {
+                return candidate;
+            }
+            File moduleRelative = new File(current,
+                    "schemas/com.localpodcast.core.database.AppDatabase/" + version + ".json");
+            if (moduleRelative.isFile()) {
+                return moduleRelative;
+            }
+            current = current.getParentFile();
+        }
+        return null;
+    }
+}
