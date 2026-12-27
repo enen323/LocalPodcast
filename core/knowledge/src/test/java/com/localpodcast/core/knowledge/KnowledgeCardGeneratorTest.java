@@ -25,7 +25,7 @@ public class KnowledgeCardGeneratorTest {
         assertEquals(KnowledgeCard.SOURCE_TRANSCRIPT, card.getSource());
         assertEquals("远程办公特辑", card.getEpisodeTitle());
         assertFalse(card.getSummary().isEmpty());
-        assertFalse(card.getKeywords().isEmpty());
+        assertTrue(card.getKeywords().size() >= 7 && card.getKeywords().size() <= 9);
         assertTrue(card.getBooks().contains("深度工作"));
         assertTrue(card.getPersons().contains("王芳"));
         assertEquals(2, card.getLinks().size());
@@ -53,6 +53,7 @@ public class KnowledgeCardGeneratorTest {
         assertTrue(card.getBooks().contains("深度工作"));
         assertTrue(card.getSummary().contains("远程办公") || !card.getSummary().isEmpty());
         assertEquals(1, card.getLinks().size());
+        assertTrue(card.getKeywords().size() >= 7 && card.getKeywords().size() <= 9);
 
         assertNull(KnowledgeCardGenerator.generate(13L, 2L, "空", "播客",
                 new ArrayList<>(), "", 1_000L));

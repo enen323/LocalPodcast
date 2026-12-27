@@ -15,6 +15,9 @@ public final class KnowledgeCard {
     /** 来源：无转写时基于 shownotes 降级生成（无时间戳章节）。 */
     public static final String SOURCE_SHOWNOTES = "SHOWNOTES";
 
+    /** 每张卡片的标签（关键词）数量上限。 */
+    public static final int MAX_KEYWORDS = 9;
+
     private final long episodeId;
     private final long feedId;
     private final String episodeTitle;
@@ -37,7 +40,7 @@ public final class KnowledgeCard {
         this.episodeTitle = episodeTitle == null ? "" : episodeTitle;
         this.feedTitle = feedTitle == null ? "" : feedTitle;
         this.summary = summary == null ? "" : summary;
-        this.keywords = immutable(keywords);
+        this.keywords = immutableKeywords(keywords);
         this.persons = immutable(persons);
         this.books = immutable(books);
         this.links = immutable(links);
@@ -49,6 +52,15 @@ public final class KnowledgeCard {
     private static <T> List<T> immutable(List<T> values) {
         return values == null ? Collections.emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(values));
+    }
+
+    private static List<String> immutableKeywords(List<String> values) {
+        if (values == null || values.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<String> limited = values.size() > MAX_KEYWORDS
+                ? values.subList(0, MAX_KEYWORDS) : values;
+        return Collections.unmodifiableList(new ArrayList<>(limited));
     }
 
     public long getEpisodeId() {
