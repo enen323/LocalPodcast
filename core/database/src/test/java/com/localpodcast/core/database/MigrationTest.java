@@ -60,6 +60,7 @@ public class MigrationTest {
         assertNotNull(schemaFile(2));
         assertNotNull(schemaFile(3));
         assertNotNull(schemaFile(4));
+        assertNotNull(schemaFile(5));
     }
 
     @Test
@@ -102,7 +103,7 @@ public class MigrationTest {
             // identity hash 已更新为版本 4
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(4).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(5).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -135,7 +136,7 @@ public class MigrationTest {
 
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(4).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(5).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -171,7 +172,70 @@ public class MigrationTest {
 
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(4).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(5).getAsJsonObject("database").get("identityHash").getAsString(),
+                        cursor.getString(0));
+            }
+        } finally {
+            database.close();
+        }
+    }
+
+    /**
+     * 版本 4 → 5：新增转写、分块索引与知识卡片表，且随剧集级联删除。
+     */
+    @Test
+    public void migrationFrom4To5AddsKnowledgeTables() {
+        JsonObject schema = readSchema(4);
+        File databaseFile = context.getDatabasePath(DB_NAME);
+        createVersionDatabase(databaseFile, schema, 4);
+        seedVersion1Data(databaseFile);
+
+        AppDatabase database = openWithMigrations();
+        try {
+            SupportSQLiteDatabase sqlite = database.getOpenHelper().getWritableDatabase();
+            FeedEntity feed = database.feedDao().findByUrl("https://example.com/feed.xml");
+            assertNotNull(feed);
+            long episodeId = database.episodeDao().getByFeed(feed.id).get(0).id;
+
+            com.localpodcast.core.database.entity.EpisodeTranscriptEntity transcript =
+                    new com.localpodcast.core.database.entity.EpisodeTranscriptEntity();
+            transcript.episodeId = episodeId;
+            transcript.source = "LOCAL";
+            transcript.segmentsJson = "[]";
+            transcript.segmentCount = 0;
+            transcript.updatedAt = 1_000L;
+            database.knowledgeDao().saveTranscript(transcript);
+
+            com.localpodcast.core.database.entity.TranscriptChunkEntity chunk =
+                    new com.localpodcast.core.database.entity.TranscriptChunkEntity();
+            chunk.episodeId = episodeId;
+            chunk.feedId = feed.id;
+            chunk.startMs = 1_000L;
+            chunk.endMs = 5_000L;
+            chunk.text = "测试转写分块";
+            database.knowledgeDao().insertChunks(java.util.Collections.singletonList(chunk));
+
+            com.localpodcast.core.database.entity.KnowledgeCardEntity card =
+                    new com.localpodcast.core.database.entity.KnowledgeCardEntity();
+            card.episodeId = episodeId;
+            card.feedId = feed.id;
+            card.summary = "测试摘要";
+            card.source = "TRANSCRIPT";
+            card.generatedAt = 1_000L;
+            database.knowledgeDao().saveCard(card);
+
+            assertEquals(1, database.knowledgeDao().countTranscripts());
+            assertEquals(1, database.knowledgeDao().getChunksByEpisode(episodeId).size());
+            assertNotNull(database.knowledgeDao().findCard(episodeId));
+
+            sqlite.execSQL("DELETE FROM episodes WHERE id = " + episodeId);
+            assertEquals(0, database.knowledgeDao().countTranscripts());
+            assertTrue(database.knowledgeDao().getChunksByEpisode(episodeId).isEmpty());
+            assertNull(database.knowledgeDao().findCard(episodeId));
+
+            try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals(readSchema(5).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -183,7 +247,7 @@ public class MigrationTest {
     private AppDatabase openWithMigrations() {
         return Room.databaseBuilder(context, AppDatabase.class, DB_NAME)
                 .addMigrations(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3,
-                        Migrations.MIGRATION_3_4)
+                        Migrations.MIGRATION_3_4, Migrations.MIGRATION_4_5)
                 .allowMainThreadQueries()
                 .build();
     }

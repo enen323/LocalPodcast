@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_knowledge_ask_title">播客问答</string>
+    <string name="feature_knowledge_card_title">知识卡片</string>
+
+    <string name="feature_knowledge_scope_library">整个播客库</string>
+    <string name="feature_knowledge_scope_episode">仅本集</string>
+    <string name="feature_knowledge_question_hint">输入问题，例如：这期讲了哪些书？</string>
+    <string name="feature_knowledge_ask_button">提问</string>
+    <string name="feature_knowledge_suggest_books">这期讲了哪些书？</string>
+    <string name="feature_knowledge_suggest_opinion">嘉宾对远程办公的观点是什么？</string>
+    <string name="feature_knowledge_suggest_summary">总结一下这期</string>
+
+    <string name="feature_knowledge_answer_title">回答</string>
+    <string name="feature_knowledge_citations_title">时间戳引用（点击跳转）</string>
+    <string name="feature_knowledge_no_answer">输入问题后开始本地检索</string>
+    <string name="feature_knowledge_indexed_hint">已索引 %1$d 期转写</string>
+    <string name="feature_knowledge_import_transcript">导入本地转写</string>
+    <string name="feature_knowledge_fetch_transcript">抓取远程字幕</string>
+    <string name="feature_knowledge_open_card">查看知识卡片</string>
+    <string name="feature_knowledge_ask_episode">问这期</string>
+    <string name="feature_knowledge_regenerate">重新生成</string>
+
+    <string name="feature_knowledge_imported">转写已导入并建立索引</string>
+    <string name="feature_knowledge_import_failed">未识别出有效的 SRT/VTT 字幕内容</string>
+    <string name="feature_knowledge_fetch_success">远程字幕已抓取并建立索引</string>
+    <string name="feature_knowledge_fetch_failed">未能抓取远程字幕，可导入本地 SRT/VTT 文件</string>
+    <string name="feature_knowledge_card_failed">暂无转写或节目说明，无法生成知识卡片</string>
+
+    <string name="feature_knowledge_summary_title">本期摘要</string>
+    <string name="feature_knowledge_keywords_title">关键词</string>
+    <string name="feature_knowledge_persons_title">人物</string>
+    <string name="feature_knowledge_books_title">书籍</string>
+    <string name="feature_knowledge_links_title">链接</string>
+    <string name="feature_knowledge_chapters_title">自动章节（点击跳转）</string>
+    <string name="feature_knowledge_source_transcript">来源：转写文本</string>
+    <string name="feature_knowledge_source_shownotes">来源：节目说明（无转写，暂无时间戳章节）</string>
+    <string name="feature_knowledge_empty_card">还没有知识卡片，可先导入转写或点击重新生成</string>
+    <string name="feature_knowledge_open_link_title">打开外部链接</string>
+    <string name="feature_knowledge_open_link">打开</string>
+    <string name="feature_knowledge_cancel">取消</string>
+    <string name="feature_knowledge_link_failed">无法打开该链接</string>
+</resources>

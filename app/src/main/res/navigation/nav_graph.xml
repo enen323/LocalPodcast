@@ -81,4 +81,25 @@
         android:name="com.localpodcast.feature.settings.SettingsFragment"
         android:label="@string/nav_settings" />
 
+    <fragment
+        android:id="@+id/knowledgeAskFragment"
+        android:name="com.localpodcast.feature.knowledge.KnowledgeAskFragment"
+        android:label="@string/nav_knowledge_ask">
+
+        <argument
+            android:name="episodeId"
+            android:defaultValue="0L"
+            app:argType="long" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/knowledgeCardFragment"
+        android:name="com.localpodcast.feature.knowledge.KnowledgeCardFragment"
+        android:label="@string/nav_knowledge_card">
+
+        <argument
+            android:name="episodeId"
+            app:argType="long" />
+    </fragment>
+
 </navigation>

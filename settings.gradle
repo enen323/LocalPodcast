@@ -27,6 +27,7 @@ include ':core:network'
 include ':core:parser'
 include ':core:playback'
 include ':core:download'
+include ':core:knowledge'
 
 // :feature:* —— 功能页面层（模块之间不互相依赖，跨页面导航由 :app 协调）
 include ':feature:subscriptions'
@@ -35,3 +36,4 @@ include ':feature:player'
 include ':feature:downloads'
 include ':feature:stats'
 include ':feature:settings'
+include ':feature:knowledge'

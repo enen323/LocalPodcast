@@ -35,6 +35,8 @@
     <string name="feature_episodes_search_clear">清空</string>
     <string name="feature_episodes_chapters">章节</string>
     <string name="feature_episodes_transcript">字幕</string>
+    <string name="feature_episodes_knowledge_card">知识卡片</string>
+    <string name="feature_episodes_ask_episode">问这期</string>
     <string name="feature_episodes_shownotes_title">节目说明</string>
     <string name="feature_episodes_shownotes_empty">本期没有节目说明</string>
     <string name="feature_episodes_missing">该剧集已不存在</string>

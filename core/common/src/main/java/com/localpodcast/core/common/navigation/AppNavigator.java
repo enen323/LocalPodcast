@@ -53,4 +53,14 @@ public interface AppNavigator {
 
     /** 打开设置页。 */
     void openSettings();
+
+    /**
+     * 打开播客问答页。
+     *
+     * @param episodeId 0 表示整个本地播客库，&gt;0 表示仅对该期提问
+     */
+    void openKnowledgeAsk(long episodeId);
+
+    /** 打开指定剧集的知识卡片页。 */
+    void openKnowledgeCard(long episodeId);
 }
