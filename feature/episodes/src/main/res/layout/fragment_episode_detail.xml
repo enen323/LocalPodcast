@@ -148,6 +148,28 @@
                     tools:visibility="visible" />
             </LinearLayout>
 
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/knowledge_card_button"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feature_episodes_knowledge_card" />
+
+                <Button
+                    android:id="@+id/knowledge_ask_button"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/feature_episodes_ask_episode" />
+            </LinearLayout>
+
             <Button
                 android:id="@+id/reset_progress_button"
                 style="?attr/materialButtonOutlinedStyle"

@@ -182,6 +182,10 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
             openSearch();
             return true;
         }
+        if (item.getItemId() == R.id.action_knowledge) {
+            openKnowledgeAsk(0L);
+            return true;
+        }
         return super.onOptionsItemSelected(item);
     }
 
@@ -268,6 +272,20 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
     @Override
     public void openSettings() {
         navigate(R.id.settingsFragment, null);
+    }
+
+    @Override
+    public void openKnowledgeAsk(long episodeId) {
+        Bundle args = new Bundle();
+        args.putLong(ARG_EPISODE_ID, episodeId);
+        navigate(R.id.knowledgeAskFragment, args);
+    }
+
+    @Override
+    public void openKnowledgeCard(long episodeId) {
+        Bundle args = new Bundle();
+        args.putLong(ARG_EPISODE_ID, episodeId);
+        navigate(R.id.knowledgeCardFragment, args);
     }
 
     private void navigate(int destinationId, Bundle args) {

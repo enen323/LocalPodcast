@@ -52,6 +52,59 @@ public final class Migrations {
         }
     };
 
+    /** 4 → 5：新增转写文本、检索分块与知识卡片表（播客问答 / 自动章节与摘要）。 */
+    public static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS `episode_transcripts` ("
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`source` TEXT, "
+                    + "`segments_json` TEXT, "
+                    + "`segment_count` INTEGER NOT NULL, "
+                    + "`updated_at` INTEGER NOT NULL, "
+                    + "PRIMARY KEY(`episode_id`), "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_episode_transcripts_episode_id`"
+                    + " ON `episode_transcripts` (`episode_id`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `transcript_chunks` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`feed_id` INTEGER NOT NULL, "
+                    + "`start_ms` INTEGER NOT NULL, "
+                    + "`end_ms` INTEGER NOT NULL, "
+                    + "`text` TEXT, "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_transcript_chunks_episode_id`"
+                    + " ON `transcript_chunks` (`episode_id`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_transcript_chunks_feed_id`"
+                    + " ON `transcript_chunks` (`feed_id`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `knowledge_cards` ("
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`feed_id` INTEGER NOT NULL, "
+                    + "`episode_title` TEXT, "
+                    + "`feed_title` TEXT, "
+                    + "`summary` TEXT, "
+                    + "`keywords_json` TEXT, "
+                    + "`persons_json` TEXT, "
+                    + "`books_json` TEXT, "
+                    + "`links_json` TEXT, "
+                    + "`chapters_json` TEXT, "
+                    + "`source` TEXT, "
+                    + "`generated_at` INTEGER NOT NULL, "
+                    + "PRIMARY KEY(`episode_id`), "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_knowledge_cards_episode_id`"
+                    + " ON `knowledge_cards` (`episode_id`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_knowledge_cards_feed_id`"
+                    + " ON `knowledge_cards` (`feed_id`)");
+        }
+    };
+
     private Migrations() {
     }
 }

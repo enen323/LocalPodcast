@@ -13,6 +13,9 @@
     <string name="nav_queue">播放队列</string>
     <string name="nav_feed_detail">节目详情</string>
     <string name="nav_episode_detail">剧集详情</string>
+    <string name="nav_knowledge_ask">播客问答</string>
+    <string name="nav_knowledge_card">知识卡片</string>
+    <string name="action_knowledge">播客问答 / 知识卡片</string>
 
     <string name="mini_player_cover">当前播放封面</string>
     <string name="mini_player_play_pause">播放或暂停</string>

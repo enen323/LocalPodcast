@@ -76,6 +76,7 @@ dependencies {
     implementation project(':core:parser')
     implementation project(':core:playback')
     implementation project(':core:download')
+    implementation project(':core:knowledge')
 
     // :feature:*（:app 负责装配与跨 feature 导航）
     implementation project(':feature:subscriptions')
@@ -84,6 +85,7 @@ dependencies {
     implementation project(':feature:downloads')
     implementation project(':feature:stats')
     implementation project(':feature:settings')
+    implementation project(':feature:knowledge')
 
     // UI 基础
     implementation libs.androidx.appcompat

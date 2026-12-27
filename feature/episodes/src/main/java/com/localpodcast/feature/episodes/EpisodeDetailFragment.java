@@ -75,6 +75,8 @@ public class EpisodeDetailFragment extends Fragment {
         binding.enqueueButton.setOnClickListener(v -> enqueueEpisode());
         binding.downloadButton.setOnClickListener(v -> onDownloadClicked());
         binding.resetProgressButton.setOnClickListener(v -> onResetProgressClicked());
+        binding.knowledgeCardButton.setOnClickListener(v -> openKnowledgeCard());
+        binding.knowledgeAskButton.setOnClickListener(v -> openKnowledgeAsk());
         viewModel.load(episodeId);
     }
 
@@ -216,6 +218,22 @@ public class EpisodeDetailFragment extends Fragment {
         if (binding != null) {
             Snackbar.make(binding.getRoot(), R.string.feature_episodes_enqueued,
                     Snackbar.LENGTH_SHORT).show();
+        }
+    }
+
+    /** 打开本期知识卡片（摘要、自动章节与实体）。 */
+    private void openKnowledgeCard() {
+        AppNavigator navigator = NavigationTarget.from(requireActivity());
+        if (navigator != null) {
+            navigator.openKnowledgeCard(episodeId);
+        }
+    }
+
+    /** 对本期转写提问。 */
+    private void openKnowledgeAsk() {
+        AppNavigator navigator = NavigationTarget.from(requireActivity());
+        if (navigator != null) {
+            navigator.openKnowledgeAsk(episodeId);
         }
     }
 
