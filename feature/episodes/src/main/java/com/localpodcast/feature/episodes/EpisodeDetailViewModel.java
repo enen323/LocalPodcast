@@ -5,25 +5,23 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 
 import com.localpodcast.core.common.concurrent.TaskRunner;
-import com.localpodcast.core.common.event.Event;
 import com.localpodcast.core.model.DownloadGuard;
 import com.localpodcast.core.model.DownloadState;
 import com.localpodcast.core.model.Episode;
 import com.localpodcast.core.model.Feed;
 import com.localpodcast.core.model.PlaybackProgress;
+import com.localpodcast.core.model.knowledge.KnowledgeCard;
 import com.localpodcast.core.model.repository.DownloadService;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
-import com.localpodcast.core.model.repository.PlaybackProgressRepository;
-import com.localpodcast.core.parser.shownotes.ShownotesCleaner;
-import com.localpodcast.core.parser.shownotes.ShownotesContent;
+import com.localpodcast.core.model.repository.KnowledgeRepository;
 
 import javax.inject.Inject;
 
 import dagger.hilt.android.lifecycle.HiltViewModel;
 
 /**
- * 剧集详情 ViewModel：剧集信息、播放进度、下载状态与清洗后的 shownotes。
+ * 剧集详情 ViewModel：剧集信息、播放进度、下载状态与本期知识卡片。
  */
 @HiltViewModel
 public class EpisodeDetailViewModel extends ViewModel {
@@ -33,11 +31,9 @@ public class EpisodeDetailViewModel extends ViewModel {
     private final DownloadService downloadService;
     private final DownloadGuard downloadGuard;
     private final TaskRunner taskRunner;
-    private final PlaybackProgressRepository progressRepository;
+    private final KnowledgeRepository knowledgeRepository;
 
     private final MutableLiveData<EpisodeDetailUiState> state = new MutableLiveData<>();
-    private final MutableLiveData<Event<String>> messages = new MutableLiveData<>();
-    private final MutableLiveData<Event<Long>> seekRequests = new MutableLiveData<>();
 
     private long episodeId;
 
@@ -50,27 +46,13 @@ public class EpisodeDetailViewModel extends ViewModel {
     @Inject
     public EpisodeDetailViewModel(EpisodeRepository repository, FeedRepository feedRepository,
                                   DownloadService downloadService, DownloadGuard downloadGuard,
-                                  TaskRunner taskRunner,
-                                  PlaybackProgressRepository progressRepository) {
+                                  TaskRunner taskRunner, KnowledgeRepository knowledgeRepository) {
         this.repository = repository;
         this.feedRepository = feedRepository;
         this.downloadService = downloadService;
         this.downloadGuard = downloadGuard;
         this.taskRunner = taskRunner;
-        this.progressRepository = progressRepository;
-    }
-
-    /**
-     * 重置进度：位置归零并标记为未完成，剧集会重新出现在未听列表中。
-     */
-    public void resetProgress() {
-        if (episodeId <= 0L || progressRepository == null) {
-            return;
-        }
-        taskRunner.execute(() -> {
-            progressRepository.reset(episodeId);
-            state.postValue(buildState(episodeId));
-        });
+        this.knowledgeRepository = knowledgeRepository;
     }
 
     /** 剧集详情界面状态。 */
@@ -78,18 +60,8 @@ public class EpisodeDetailViewModel extends ViewModel {
         return state;
     }
 
-    /** 一次性提示消息。 */
-    public LiveData<Event<String>> getMessages() {
-        return messages;
-    }
-
-    /** 时间戳跳转请求（携带播放位置，毫秒）。 */
-    public LiveData<Event<Long>> getSeekRequests() {
-        return seekRequests;
-    }
-
     /**
-     * 载入剧集详情；清洗与解析在后台线程完成。
+     * 载入剧集详情；在后台线程查询。
      */
     public void load(long episodeId) {
         this.episodeId = episodeId;
@@ -157,13 +129,6 @@ public class EpisodeDetailViewModel extends ViewModel {
         return downloadGuard != null && downloadGuard.isCurrentlyPlaying(episodeId);
     }
 
-    /**
-     * 时间戳链接：请求跳转到对应播放位置。
-     */
-    public void onTimestampLink(long positionMs) {
-        seekRequests.postValue(new Event<>(positionMs));
-    }
-
     private EpisodeDetailUiState buildState(long episodeId) {
         Episode episode = repository.findEpisodeById(episodeId);
         if (episode == null) {
@@ -173,9 +138,8 @@ public class EpisodeDetailViewModel extends ViewModel {
         Feed feed = feedRepository == null ? null : feedRepository.findFeedById(episode.feedId);
         PlaybackProgress progress = repository.findProgress(episodeId);
         DownloadState downloadState = repository.findDownloadState(episodeId);
-        String html = episode.contentHtml != null && !episode.contentHtml.trim().isEmpty()
-                ? episode.contentHtml : episode.description;
-        ShownotesContent shownotes = ShownotesCleaner.clean(html);
+        KnowledgeCard card = knowledgeRepository == null
+                ? null : knowledgeRepository.generateCard(episodeId, false);
         int percent = 0;
         if (progress != null) {
             if (progress.completed) {
@@ -193,6 +157,6 @@ public class EpisodeDetailViewModel extends ViewModel {
                 downloadState == DownloadState.COMPLETED, episode.chaptersUrl != null
                 && !episode.chaptersUrl.trim().isEmpty(),
                 episode.transcriptUrl != null && !episode.transcriptUrl.trim().isEmpty(),
-                shownotes, false, false);
+                card, false, false);
     }
 }

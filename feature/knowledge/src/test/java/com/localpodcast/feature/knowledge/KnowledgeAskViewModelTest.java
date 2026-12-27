@@ -35,7 +35,7 @@ public class KnowledgeAskViewModelTest {
         knowledgeRepository = mock(KnowledgeRepository.class);
         when(knowledgeRepository.countIndexedEpisodes()).thenReturn(2);
         viewModel = new KnowledgeAskViewModel(knowledgeRepository,
-                mock(EpisodeRepository.class), Runnable::run, null);
+                mock(EpisodeRepository.class), Runnable::run);
     }
 
     @Test

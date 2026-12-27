@@ -35,10 +35,16 @@
     <string name="feature_episodes_search_clear">清空</string>
     <string name="feature_episodes_chapters">章节</string>
     <string name="feature_episodes_transcript">字幕</string>
-    <string name="feature_episodes_knowledge_card">知识卡片</string>
     <string name="feature_episodes_ask_episode">向播客提问</string>
-    <string name="feature_episodes_shownotes_title">节目说明</string>
-    <string name="feature_episodes_shownotes_empty">本期没有节目说明</string>
+    <string name="feature_episodes_card_empty">本期暂无知识卡片内容</string>
+    <string name="feature_episodes_card_source_transcript">来源：转写文本</string>
+    <string name="feature_episodes_card_source_shownotes">来源：剧集简介（无转写，暂无时间戳章节）</string>
+    <string name="feature_episodes_summary_title">本期摘要</string>
+    <string name="feature_episodes_keywords_title">关键词</string>
+    <string name="feature_episodes_persons_title">人物</string>
+    <string name="feature_episodes_books_title">书籍</string>
+    <string name="feature_episodes_links_title">链接</string>
+    <string name="feature_episodes_chapters_auto_title">自动章节（点击跳转）</string>
     <string name="feature_episodes_missing">该剧集已不存在</string>
     <string name="feature_episodes_open_link_title">打开外部链接</string>
     <string name="feature_episodes_open_link">打开</string>
@@ -55,6 +61,4 @@
     <string name="feature_episodes_download_cancel">取消下载</string>
     <string name="feature_episodes_download_retry">重试</string>
     <string name="feature_episodes_download_delete">删除下载</string>
-    <string name="feature_episodes_reset_progress">重置进度</string>
-    <string name="feature_episodes_reset_progress_done">已重置进度，剧集重新计入未听</string>
 </resources>

@@ -5,15 +5,12 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
-import androidx.activity.result.ActivityResultLauncher;
-import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import com.google.android.material.snackbar.Snackbar;
 import com.localpodcast.core.common.navigation.AppNavigator;
 import com.localpodcast.core.model.knowledge.AnswerCitation;
 import com.localpodcast.core.navigation.NavigationTarget;
@@ -33,20 +30,7 @@ public class KnowledgeAskFragment extends Fragment {
     private FragmentKnowledgeAskBinding binding;
     private KnowledgeAskViewModel viewModel;
     private AnswerCitationAdapter citationAdapter;
-    private ActivityResultLauncher<String[]> transcriptPicker;
     private long episodeId;
-
-    @Override
-    public void onCreate(@Nullable Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        transcriptPicker = registerForActivityResult(
-                new ActivityResultContracts.OpenDocument(),
-                uri -> {
-                    if (uri != null && viewModel != null) {
-                        viewModel.importTranscript(uri);
-                    }
-                });
-    }
 
     @Nullable
     @Override
@@ -70,35 +54,17 @@ public class KnowledgeAskFragment extends Fragment {
             binding.chipScopeEpisode.setVisibility(View.VISIBLE);
             binding.chipScopeEpisode.setChecked(true);
             binding.chipScopeLibrary.setChecked(false);
-            binding.openCardButton.setVisibility(View.VISIBLE);
         } else {
             binding.chipScopeEpisode.setVisibility(View.GONE);
             binding.chipScopeLibrary.setChecked(true);
-            binding.openCardButton.setVisibility(View.GONE);
         }
 
         binding.askButton.setOnClickListener(v -> submitQuestion());
         binding.suggestBooks.setOnClickListener(v -> askSuggestion(binding.suggestBooks.getText()));
         binding.suggestOpinion.setOnClickListener(v -> askSuggestion(binding.suggestOpinion.getText()));
         binding.suggestSummary.setOnClickListener(v -> askSuggestion(binding.suggestSummary.getText()));
-        binding.importTranscriptButton.setOnClickListener(v ->
-                transcriptPicker.launch(new String[]{"text/plain", "text/vtt",
-                        "application/x-subrip", "*/*"}));
-        binding.fetchTranscriptButton.setOnClickListener(v -> viewModel.fetchRemoteTranscript());
-        binding.openCardButton.setOnClickListener(v -> {
-            AppNavigator navigator = NavigationTarget.from(requireActivity());
-            if (navigator != null) {
-                navigator.openKnowledgeCard(episodeId);
-            }
-        });
 
         viewModel.getState().observe(getViewLifecycleOwner(), this::render);
-        viewModel.getMessages().observe(getViewLifecycleOwner(), event -> {
-            String message = event == null ? null : event.consume();
-            if (message != null && binding != null) {
-                Snackbar.make(binding.getRoot(), message, Snackbar.LENGTH_LONG).show();
-            }
-        });
         viewModel.getSeekRequests().observe(getViewLifecycleOwner(), event -> {
             AnswerCitation citation = event == null ? null : event.consume();
             if (citation != null) {

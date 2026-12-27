@@ -1,7 +1,7 @@
 package com.localpodcast.feature.episodes;
 
 import com.localpodcast.core.model.DownloadState;
-import com.localpodcast.core.parser.shownotes.ShownotesContent;
+import com.localpodcast.core.model.knowledge.KnowledgeCard;
 
 /**
  * 剧集详情界面状态（不可变）。
@@ -22,7 +22,7 @@ public final class EpisodeDetailUiState {
     private final boolean downloaded;
     private final boolean hasChapters;
     private final boolean hasTranscript;
-    private final ShownotesContent shownotes;
+    private final KnowledgeCard knowledgeCard;
     private final boolean loading;
     private final boolean missing;
 
@@ -30,7 +30,7 @@ public final class EpisodeDetailUiState {
                                 Long durationMs, Long sizeBytes, boolean favorite, boolean video,
                                 boolean playable, int progressPercent, DownloadState downloadState,
                                 boolean downloaded, boolean hasChapters, boolean hasTranscript,
-                                ShownotesContent shownotes, boolean loading, boolean missing) {
+                                KnowledgeCard knowledgeCard, boolean loading, boolean missing) {
         this.episodeId = episodeId;
         this.title = title;
         this.feedTitle = feedTitle;
@@ -45,7 +45,7 @@ public final class EpisodeDetailUiState {
         this.downloaded = downloaded;
         this.hasChapters = hasChapters;
         this.hasTranscript = hasTranscript;
-        this.shownotes = shownotes;
+        this.knowledgeCard = knowledgeCard;
         this.loading = loading;
         this.missing = missing;
     }
@@ -120,9 +120,9 @@ public final class EpisodeDetailUiState {
         return hasTranscript;
     }
 
-    /** 清洗后的 shownotes。 */
-    public ShownotesContent getShownotes() {
-        return shownotes;
+    /** 本期知识卡片。 */
+    public KnowledgeCard getKnowledgeCard() {
+        return knowledgeCard;
     }
 
     /** 是否正在加载。 */

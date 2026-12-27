@@ -17,7 +17,6 @@
     <string name="feature_knowledge_indexed_hint">已索引 %1$d 期转写</string>
     <string name="feature_knowledge_import_transcript">导入本地转写</string>
     <string name="feature_knowledge_fetch_transcript">抓取远程字幕</string>
-    <string name="feature_knowledge_open_card">查看知识卡片</string>
     <string name="feature_knowledge_ask_episode">向播客提问</string>
     <string name="feature_knowledge_regenerate">重新生成</string>
 

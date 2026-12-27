@@ -8,9 +8,13 @@ import static org.junit.Assert.assertTrue;
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 
-import com.localpodcast.core.model.Episode;
 import com.localpodcast.core.model.EpisodeItem;
-import com.localpodcast.core.parser.shownotes.ShownotesContent;
+import com.localpodcast.core.model.knowledge.KnowledgeCard;
+import com.localpodcast.core.model.knowledge.KnowledgeChapter;
+import com.localpodcast.core.model.knowledge.KnowledgeLink;
+
+import java.util.Arrays;
+import java.util.Collections;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -20,7 +24,7 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 /**
- * 剧集详情 ViewModel 单测：剧集信息、shownotes 清洗、时间戳跳转与收藏写入。
+ * 剧集详情 ViewModel 单测：剧集信息、知识卡片、收藏写入与剧集缺失状态。
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = 34)
@@ -30,12 +34,15 @@ public class EpisodeDetailViewModelTest {
     public InstantTaskExecutorRule instantTaskExecutorRule = new InstantTaskExecutorRule();
 
     private FakeEpisodeRepository repository;
+    private FakeKnowledgeRepository knowledgeRepository;
     private EpisodeDetailViewModel viewModel;
 
     @Before
     public void setUp() {
         repository = new FakeEpisodeRepository();
-        viewModel = new EpisodeDetailViewModel(repository, null, null, null, Runnable::run);
+        knowledgeRepository = new FakeKnowledgeRepository();
+        viewModel = new EpisodeDetailViewModel(repository, null, null, null, Runnable::run,
+                knowledgeRepository);
     }
 
     @Test
@@ -58,57 +65,26 @@ public class EpisodeDetailViewModelTest {
     }
 
     @Test
-    public void shownotesAreSanitizedBeforeDisplay() {
-        EpisodeItem item = repository.add(1L, 5L, "带脚本的剧集", 1_000L);
-        item.getEpisode().contentHtml = "<p>正文</p><script>alert(1)</script>"
-                + "<a href=\"javascript:x()\">危险</a>";
+    public void knowledgeCardIsExposedForEpisode() {
+        repository.add(1L, 5L, "第 12 期", 1_000L);
+        KnowledgeCard card = new KnowledgeCard(1L, 5L, "第 12 期", "示例播客", "本期摘要",
+                Arrays.asList("远程办公", "效率"), Collections.singletonList("张三"),
+                Collections.singletonList("深度工作"),
+                Collections.singletonList(new KnowledgeLink("示例", "https://example.com", 0L)),
+                Collections.singletonList(new KnowledgeChapter("开场", 0L, 60_000L, "章节摘要",
+                        Collections.emptyList())),
+                1_000L, KnowledgeCard.SOURCE_TRANSCRIPT);
+        knowledgeRepository.card = card;
 
         viewModel.load(1L);
 
-        ShownotesContent shownotes = viewModel.getState().getValue().getShownotes();
-        assertNotNull(shownotes);
-        assertFalse(shownotes.getHtml().contains("script"));
-        assertFalse(shownotes.getHtml().contains("javascript:"));
-        assertTrue(shownotes.getHtml().contains("正文"));
-    }
-
-    @Test
-    public void descriptionIsUsedWhenContentHtmlIsMissing() {
-        EpisodeItem item = repository.add(1L, 5L, "只有简介的剧集", 1_000L);
-        item.getEpisode().description = "<p>简介内容</p>";
-
-        viewModel.load(1L);
-
-        ShownotesContent shownotes = viewModel.getState().getValue().getShownotes();
-        assertNotNull(shownotes);
-        assertTrue(shownotes.getHtml().contains("简介内容"));
-    }
-
-    @Test
-    public void timestampLinkTriggersSeekRequest() {
-        EpisodeItem item = repository.add(1L, 5L, "带时间戳的剧集", 1_000L);
-        item.getEpisode().contentHtml = "<a href=\"https://example.com/ep\">00:12:30</a>";
-
-        viewModel.load(1L);
-        viewModel.onTimestampLink(750_000L);
-
-        assertNotNull(viewModel.getSeekRequests().getValue());
-        Long position = viewModel.getSeekRequests().getValue().consume();
-        assertNotNull(position);
-        assertEquals(Long.valueOf(750_000L), position);
-    }
-
-    @Test
-    public void timestampLinksAreDetectedInShownotes() {
-        EpisodeItem item = repository.add(1L, 5L, "带时间戳的剧集", 1_000L);
-        item.getEpisode().contentHtml = "<a href=\"https://example.com/ep\">12:30</a>";
-
-        viewModel.load(1L);
-
-        ShownotesContent shownotes = viewModel.getState().getValue().getShownotes();
-        assertNotNull(shownotes);
-        assertEquals(1, shownotes.getTimestampLinks().size());
-        assertEquals(750_000L, shownotes.getTimestampLinks().get(0).getPositionMs());
+        EpisodeDetailUiState state = viewModel.getState().getValue();
+        assertNotNull(state);
+        assertEquals(card, state.getKnowledgeCard());
+        assertEquals("本期摘要", state.getKnowledgeCard().getSummary());
+        assertEquals(2, state.getKnowledgeCard().getKeywords().size());
+        assertEquals(1, knowledgeRepository.generateRequests.size());
+        assertEquals(Long.valueOf(1L), knowledgeRepository.generateRequests.get(0));
     }
 
     @Test
@@ -129,42 +105,16 @@ public class EpisodeDetailViewModelTest {
         EpisodeDetailUiState state = viewModel.getState().getValue();
         assertNotNull(state);
         assertTrue(state.isMissing());
-        assertNull(state.getShownotes());
+        assertNull(state.getKnowledgeCard());
+        assertTrue(knowledgeRepository.generateRequests.isEmpty());
     }
 
     @Test
-    public void resettingProgressClearsTheSavedPosition() {
-        repository.add(1L, 5L, "剧集", 1_000L);
-        FakeProgressRepository progressRepository = new FakeProgressRepository();
-        EpisodeDetailViewModel viewModel = new EpisodeDetailViewModel(repository, null, null, null,
-                Runnable::run, progressRepository);
-
-        viewModel.load(1L);
-        viewModel.resetProgress();
-
-        assertEquals(1, progressRepository.resetEpisodeIds.size());
-        assertEquals(Long.valueOf(1L), progressRepository.resetEpisodeIds.get(0));
-    }
-
-    @Test
-    public void resettingProgressIsIgnoredWhenNoRepositoryIsAvailable() {
-        repository.add(1L, 5L, "剧集", 1_000L);
-
-        viewModel.load(1L);
-        viewModel.resetProgress();
-
-        assertTrue(viewModel.getState().getValue() != null);
-    }
-
-    @Test
-    public void episodeWithoutShownotesHasEmptyContent() {
-        EpisodeItem item = repository.add(1L, 5L, "没有说明的剧集", 1_000L);
-        assertTrue(item.getEpisode().contentHtml == null);
+    public void episodeWithoutKnowledgeCardHasEmptyContent() {
+        repository.add(1L, 5L, "没有卡片的剧集", 1_000L);
 
         viewModel.load(1L);
 
-        ShownotesContent shownotes = viewModel.getState().getValue().getShownotes();
-        assertNotNull(shownotes);
-        assertTrue(shownotes.isEmpty());
+        assertNull(viewModel.getState().getValue().getKnowledgeCard());
     }
 }
