@@ -125,6 +125,51 @@
 
         </LinearLayout>
 
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/feature_settings_section_notifications"
+            android:textAppearance="?attr/textAppearanceTitleSmall" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/subscription_notifications_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/feature_settings_subscription_notifications"
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/feature_settings_section_discover"
+            android:textAppearance="?attr/textAppearanceTitleSmall" />
+
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/discover_enabled_switch"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/feature_settings_discover_enabled"
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <TextView
+            android:id="@+id/directory_source_value"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/feature_settings_discover_source_value"
+            android:textAppearance="?attr/textAppearanceBodyMedium" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/feature_settings_discover_hint"
+            android:textAppearance="?attr/textAppearanceBodySmall" />
+
         <ProgressBar
             android:id="@+id/progress"
             style="?android:attr/progressBarStyle"

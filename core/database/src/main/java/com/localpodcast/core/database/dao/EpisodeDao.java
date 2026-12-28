@@ -37,7 +37,10 @@ public interface EpisodeDao {
 
     @Query("SELECT * FROM episodes WHERE title LIKE :pattern ESCAPE '!'"
             + " OR description LIKE :pattern ESCAPE '!'"
-            + " OR feed_id IN (SELECT id FROM feeds WHERE title LIKE :pattern ESCAPE '!')"
+            + " OR feed_id IN (SELECT id FROM feeds"
+            + "                 WHERE title LIKE :pattern ESCAPE '!'"
+            + "                    OR author LIKE :pattern ESCAPE '!'"
+            + "                    OR description LIKE :pattern ESCAPE '!')"
             + " ORDER BY published_at DESC, id DESC LIMIT :limit OFFSET :offset")
     LiveData<List<EpisodeEntity>> search(String pattern, int limit, int offset);
 
@@ -102,7 +105,10 @@ public interface EpisodeDao {
             + " AND (:keyword IS NULL"
             + "   OR e.title LIKE :pattern ESCAPE '!'"
             + "   OR e.description LIKE :pattern ESCAPE '!'"
-            + "   OR e.feed_id IN (SELECT id FROM feeds WHERE title LIKE :pattern ESCAPE '!'))"
+            + "   OR e.feed_id IN (SELECT id FROM feeds"
+            + "                   WHERE title LIKE :pattern ESCAPE '!'"
+            + "                      OR author LIKE :pattern ESCAPE '!'"
+            + "                      OR description LIKE :pattern ESCAPE '!'))"
             + " AND (:filter = 'ALL'"
             + "   OR (:filter = 'UNPLAYED' AND (p.completed IS NULL OR p.completed = 0))"
             + "   OR (:filter = 'DOWNLOADED' AND d.state = 'COMPLETED')"
@@ -130,7 +136,10 @@ public interface EpisodeDao {
             + " AND (:keyword IS NULL"
             + "   OR e.title LIKE :pattern ESCAPE '!'"
             + "   OR e.description LIKE :pattern ESCAPE '!'"
-            + "   OR e.feed_id IN (SELECT id FROM feeds WHERE title LIKE :pattern ESCAPE '!'))"
+            + "   OR e.feed_id IN (SELECT id FROM feeds"
+            + "                   WHERE title LIKE :pattern ESCAPE '!'"
+            + "                      OR author LIKE :pattern ESCAPE '!'"
+            + "                      OR description LIKE :pattern ESCAPE '!'))"
             + " AND (:filter = 'ALL'"
             + "   OR (:filter = 'UNPLAYED' AND (p.completed IS NULL OR p.completed = 0))"
             + "   OR (:filter = 'DOWNLOADED' AND d.state = 'COMPLETED')"

@@ -61,16 +61,29 @@
             tools:text="最近更新：2026-01-01 10:00" />
 
         <TextView
-            android:id="@+id/error_text"
+            android:id="@+id/health_text"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
+            android:textAppearance="?attr/textAppearanceLabelSmall"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/updated"
+            tools:text="源状态：异常 2 次（连接超时或不可达）"
+            tools:visibility="visible" />
+
+        <TextView
+            android:id="@+id/error_text"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:textAppearance="?attr/textAppearanceBodySmall"
             android:textColor="?attr/colorError"
             android:visibility="gone"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/cover"
+            app:layout_constraintTop_toBottomOf="@id/health_text"
             tools:text="刷新失败：连接超时"
             tools:visibility="visible" />
 
@@ -85,6 +98,17 @@
             app:layout_constraintTop_toBottomOf="@id/error_text" />
 
         <Button
+            android:id="@+id/sources_button"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginTop="8dp"
+            android:text="@string/feature_sources_manage"
+            app:layout_constraintStart_toEndOf="@id/refresh_button"
+            app:layout_constraintTop_toBottomOf="@id/error_text" />
+
+        <Button
             android:id="@+id/remove_button"
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="wrap_content"
@@ -92,7 +116,7 @@
             android:layout_marginStart="8dp"
             android:layout_marginTop="8dp"
             android:text="@string/feature_subscriptions_unsubscribe"
-            app:layout_constraintStart_toEndOf="@id/refresh_button"
+            app:layout_constraintStart_toEndOf="@id/sources_button"
             app:layout_constraintTop_toBottomOf="@id/error_text" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>

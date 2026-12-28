@@ -209,7 +209,7 @@ public class EpisodesViewModelTest {
     @Test
     public void feedDetailViewModelLoadsOnlyItsFeed() {
         repository.add(100L, 2L, "其它播客剧集", 5_000L);
-        FeedDetailViewModel viewModel = activate(new FeedDetailViewModel(repository, null, null, Runnable::run));
+        FeedDetailViewModel viewModel = activate(new FeedDetailViewModel(repository, null, null, null, Runnable::run));
 
         viewModel.setFeedId(1L);
 

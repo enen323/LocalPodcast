@@ -72,7 +72,7 @@ public class PlaybackOfflinePlaybackTest {
         DataSource dataSource =
                 ExoPlayerFactory.createDataSourceFactory(context, client).createDataSource();
 
-        dataSource.open(new DataSpec(Uri.parse(file.getAbsolutePath())));
+        dataSource.open(new DataSpec(Uri.fromFile(file)));
         byte[] buffer = new byte[32];
         int read = dataSource.read(buffer, 0, buffer.length);
 

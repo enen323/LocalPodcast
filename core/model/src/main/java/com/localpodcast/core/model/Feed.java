@@ -87,6 +87,18 @@ public class Feed {
     /** 最后更新时间戳（毫秒）。 */
     public long updatedAt;
 
+    /** 是否接收该订阅的新节目更新通知。 */
+    public boolean notifyEnabled;
+
+    /** 连续刷新失败次数；成功清零。 */
+    public int consecutiveFailures;
+
+    /** 上次失败的错误类型（{@link FeedHealth.ErrorCategory} 名称）。 */
+    public String lastErrorType;
+
+    /** 上次健康检查时间（毫秒）。 */
+    public Long lastHealthCheckAt;
+
     /** 分类（{@code itunes:category} / Atom {@code category}），去重且去空白。 */
     public final List<String> categories = new ArrayList<>();
 

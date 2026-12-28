@@ -82,8 +82,15 @@ public class EpisodesLayoutTest {
         assertNotNull(binding.favoriteButton);
         assertNotNull(binding.chaptersButton);
         assertNotNull(binding.transcriptButton);
-        assertNotNull(binding.shownotes);
-        assertNotNull(binding.shownotesEmpty);
+        assertNotNull(binding.knowledgeAskButton);
+        assertNotNull(binding.cardContent);
+        assertNotNull(binding.cardEmpty);
+        assertNotNull(binding.summaryText);
+        assertNotNull(binding.keywordsGroup);
+        assertNotNull(binding.personsText);
+        assertNotNull(binding.booksText);
+        assertNotNull(binding.linksContainer);
+        assertNotNull(binding.chaptersContainer);
         assertNotNull(binding.missingState);
     }
 

@@ -11,6 +11,16 @@
         android:label="@string/nav_subscriptions" />
 
     <fragment
+        android:id="@+id/inboxFragment"
+        android:name="com.localpodcast.feature.subscriptions.InboxFragment"
+        android:label="@string/nav_inbox" />
+
+    <fragment
+        android:id="@+id/discoverFragment"
+        android:name="com.localpodcast.feature.discover.DiscoverFragment"
+        android:label="@string/nav_discover" />
+
+    <fragment
         android:id="@+id/episodesFragment"
         android:name="com.localpodcast.feature.episodes.EpisodesFragment"
         android:label="@string/nav_episodes" />
@@ -80,5 +90,26 @@
         android:id="@+id/settingsFragment"
         android:name="com.localpodcast.feature.settings.SettingsFragment"
         android:label="@string/nav_settings" />
+
+    <fragment
+        android:id="@+id/knowledgeAskFragment"
+        android:name="com.localpodcast.feature.knowledge.KnowledgeAskFragment"
+        android:label="@string/nav_knowledge_ask">
+
+        <argument
+            android:name="episodeId"
+            android:defaultValue="0L"
+            app:argType="long" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/knowledgeCardFragment"
+        android:name="com.localpodcast.feature.knowledge.KnowledgeCardFragment"
+        android:label="@string/nav_knowledge_card">
+
+        <argument
+            android:name="episodeId"
+            app:argType="long" />
+    </fragment>
 
 </navigation>

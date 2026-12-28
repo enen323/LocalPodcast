@@ -3,6 +3,11 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <item
+        android:id="@+id/action_discover"
+        android:title="@string/feature_subscriptions_discover"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_refresh_all"
         android:title="@string/feature_subscriptions_refresh_all"
         app:showAsAction="never" />
@@ -15,6 +20,11 @@
     <item
         android:id="@+id/action_export_opml"
         android:title="@string/feature_subscriptions_export_opml"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_manage_categories"
+        android:title="@string/feature_categories_manage"
         app:showAsAction="never" />
 
 </menu>

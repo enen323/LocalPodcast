@@ -16,4 +16,11 @@
     <string name="feature_settings_confirm">确定</string>
     <string name="feature_settings_cancel">取消</string>
     <string name="feature_settings_invalid_number">请输入有效的数字</string>
+    <string name="feature_settings_section_notifications">订阅更新通知</string>
+    <string name="feature_settings_subscription_notifications">允许订阅更新通知</string>
+    <string name="feature_settings_section_discover">播客发现</string>
+    <string name="feature_settings_discover_enabled">开启播客发现</string>
+    <string name="feature_settings_discover_hint">使用内置国内播客 RSS 精选目录，不上传你的订阅列表；离线时自动隐藏入口。</string>
+    <string name="feature_settings_discover_source">目录源</string>
+    <string name="feature_settings_discover_source_value">国内 RSS 精选（喜马拉雅 / 荔枝 / 蜻蜓 / 小宇宙等）</string>
 </resources>

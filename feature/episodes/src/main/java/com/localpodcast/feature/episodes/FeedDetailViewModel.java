@@ -5,7 +5,10 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.localpodcast.core.common.concurrent.TaskRunner;
 import com.localpodcast.core.common.event.Event;
+import com.localpodcast.core.model.CategoryTag;
 import com.localpodcast.core.model.EpisodeFilter;
+import com.localpodcast.core.model.FeedSource;
+import com.localpodcast.core.model.FeedSourceResult;
 import com.localpodcast.core.model.EpisodeItem;
 import com.localpodcast.core.model.EpisodeQuery;
 import com.localpodcast.core.model.Feed;
@@ -13,6 +16,9 @@ import com.localpodcast.core.model.RefreshResult;
 import com.localpodcast.core.model.repository.DownloadService;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
+import com.localpodcast.core.model.repository.FeedSourceRepository;
+
+import java.util.List;
 
 import javax.inject.Inject;
 
@@ -26,6 +32,7 @@ public class FeedDetailViewModel extends PagedEpisodeViewModel {
 
     private final EpisodeRepository repository;
     private final FeedRepository feedRepository;
+    private final FeedSourceRepository sourceRepository;
     private final DownloadService downloadService;
     private final MutableLiveData<Feed> feed = new MutableLiveData<>();
     private final MutableLiveData<Event<String>> messages = new MutableLiveData<>();
@@ -34,10 +41,12 @@ public class FeedDetailViewModel extends PagedEpisodeViewModel {
 
     @Inject
     public FeedDetailViewModel(EpisodeRepository repository, FeedRepository feedRepository,
+                               FeedSourceRepository sourceRepository,
                                DownloadService downloadService, TaskRunner taskRunner) {
         super(repository, taskRunner, null);
         this.repository = repository;
         this.feedRepository = feedRepository;
+        this.sourceRepository = sourceRepository;
         this.downloadService = downloadService;
     }
 
@@ -99,6 +108,8 @@ public class FeedDetailViewModel extends PagedEpisodeViewModel {
             refreshing.postValue(Boolean.FALSE);
             if (result != null && result.isFailed()) {
                 messages.postValue(new Event<>("刷新失败：" + result.getMessage()));
+            } else if (result != null && result.getSwitchedSourceUrl() != null) {
+                messages.postValue(new Event<>("已切换到备用源"));
             }
             Feed loaded = feedRepository == null ? null : feedRepository.findFeedById(feedId);
             feed.postValue(loaded);
@@ -171,6 +182,107 @@ public class FeedDetailViewModel extends PagedEpisodeViewModel {
         long episodeId = item.getEpisodeId();
         boolean favorite = !item.isFavorite();
         taskRunner.execute(() -> repository.setFavorite(episodeId, favorite));
+    }
+
+    /** 观察当前订阅的 RSS 源列表。 */
+    public LiveData<List<FeedSource>> observeSources() {
+        return sourceRepository.observeSources(getFeedId());
+    }
+
+    /** 添加并校验备用源（不创建新订阅）。 */
+    public void addSource(String rawUrl) {
+        long feedId = getFeedId();
+        if (feedId <= 0L) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            FeedSourceResult result = sourceRepository.addSource(feedId, rawUrl);
+            String message = result.isSuccess() ? "已添加备用源"
+                    : (result.getMessage() == null ? "添加备用源失败" : "添加备用源失败：" + result.getMessage());
+            messages.postValue(new Event<>(message));
+        });
+    }
+
+    /** 将指定源设为主源。 */
+    public void setPrimarySource(long sourceId) {
+        long feedId = getFeedId();
+        if (feedId <= 0L) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            boolean ok = sourceRepository.setPrimarySource(feedId, sourceId);
+            messages.postValue(new Event<>(ok ? "已切换主源" : "切换主源失败"));
+            feed.postValue(feedRepository.findFeedById(feedId));
+        });
+    }
+
+    /** 删除备用源。 */
+    public void removeSource(long sourceId) {
+        long feedId = getFeedId();
+        if (feedId <= 0L) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            boolean ok = sourceRepository.removeSource(feedId, sourceId);
+            messages.postValue(new Event<>(ok ? "已删除备用源" : "当前主源不可删除"));
+        });
+    }
+
+    /** 测试指定源连通性。 */
+    public void testSource(long sourceId) {
+        long feedId = getFeedId();
+        if (feedId <= 0L) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            FeedSourceResult result = sourceRepository.testSource(feedId, sourceId);
+            messages.postValue(new Event<>(result.isSuccess() ? "订阅源可用"
+                    : "订阅源不可用：" + result.getMessage()));
+        });
+    }
+
+    /** 设置该订阅是否接收新节目更新通知。 */
+    public void setNotifyEnabled(boolean enabled) {
+        long feedId = getFeedId();
+        if (feedId <= 0L) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            feedRepository.setNotifyEnabled(feedId, enabled);
+            feed.postValue(feedRepository.findFeedById(feedId));
+        });
+    }
+
+    /** 观察自定义分类定义。 */
+    public LiveData<List<String>> observeCustomCategories() {
+        return feedRepository.observeCustomCategories();
+    }
+
+    /** 读取当前订阅的分类标签及其来源。 */
+    public List<CategoryTag> getCategoryTags() {
+        long feedId = getFeedId();
+        return feedId <= 0L ? java.util.Collections.emptyList()
+                : feedRepository.getCategoryTags(feedId);
+    }
+
+    /** 设置当前订阅的用户分类（保留源分类）。 */
+    public void setUserCategories(List<String> categories) {
+        long feedId = getFeedId();
+        if (feedId <= 0L) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            feedRepository.setUserCategories(feedId, categories);
+            feed.postValue(feedRepository.findFeedById(feedId));
+        });
+    }
+
+    /** 新建自定义分类定义。 */
+    public void createCustomCategory(String name) {
+        if (name == null || name.trim().isEmpty()) {
+            return;
+        }
+        taskRunner.execute(() -> feedRepository.createCustomCategory(name.trim()));
     }
 
     @Override

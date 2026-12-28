@@ -86,7 +86,7 @@ public final class OpmlRepositoryImpl implements OpmlRepository {
                 failed++;
                 continue;
             }
-            pending.add(new PendingFeed(result, fetch));
+            pending.add(new PendingFeed(result, fetch, entry.categories));
         }
         int imported = 0;
         if (!pending.isEmpty()) {
@@ -138,13 +138,24 @@ public final class OpmlRepositoryImpl implements OpmlRepository {
         if (feedId <= 0) {
             feedId = feedDao.findByUrl(entity.url).id;
         }
+        Set<String> names = new java.util.LinkedHashSet<>();
         for (String category : parsed.getFeed().categories) {
-            if (category == null || category.trim().isEmpty()) {
-                continue;
+            if (category != null && !category.trim().isEmpty()) {
+                names.add(category.trim());
             }
+        }
+        if (pending.opmlCategories != null) {
+            for (String category : pending.opmlCategories) {
+                if (category != null && !category.trim().isEmpty()) {
+                    names.add(category.trim());
+                }
+            }
+        }
+        for (String name : names) {
             FeedCategoryEntity categoryEntity = new FeedCategoryEntity();
             categoryEntity.feedId = feedId;
-            categoryEntity.category = category.trim();
+            categoryEntity.category = name;
+            categoryEntity.origin = com.localpodcast.core.model.CategoryTag.ORIGIN_FEED;
             feedDao.insertCategory(categoryEntity);
         }
         for (Episode episode : parsed.getEpisodes()) {
@@ -172,6 +183,7 @@ public final class OpmlRepositoryImpl implements OpmlRepository {
             episodeEntity.updatedAt = now;
             episodeDao.insert(episodeEntity);
         }
+        FeedSourceRepositoryImpl.seedPrimarySource(database, feedId, now);
     }
 
     private <T> T write(java.util.concurrent.Callable<T> task) {
@@ -189,10 +201,12 @@ public final class OpmlRepositoryImpl implements OpmlRepository {
 
         private final ParseResult result;
         private final FetchResult fetch;
+        private final List<String> opmlCategories;
 
-        PendingFeed(ParseResult result, FetchResult fetch) {
+        PendingFeed(ParseResult result, FetchResult fetch, List<String> opmlCategories) {
             this.result = result;
             this.fetch = fetch;
+            this.opmlCategories = opmlCategories;
         }
     }
 }

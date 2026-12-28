@@ -4,6 +4,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.localpodcast.core.model.Category;
+import com.localpodcast.core.model.CategoryTag;
 import com.localpodcast.core.model.Feed;
 import com.localpodcast.core.model.FeedSummary;
 import com.localpodcast.core.model.PlaybackPreferences;
@@ -24,6 +25,8 @@ class FakeFeedRepository implements FeedRepository {
     final MutableLiveData<List<FeedSummary>> summaries = new MutableLiveData<>();
     final MutableLiveData<List<Feed>> feeds = new MutableLiveData<>();
     final MutableLiveData<List<Category>> categories = new MutableLiveData<>();
+    final MutableLiveData<List<String>> customCategories = new MutableLiveData<>();
+    final java.util.Map<Long, List<String>> userCategories = new java.util.HashMap<>();
 
     SubscriptionResult subscribeResult = SubscriptionResult.subscribed(1L);
     RefreshResult refreshFeedResult = RefreshResult.updated(200, 1, 0, 0, 0);
@@ -126,5 +129,89 @@ class FakeFeedRepository implements FeedRepository {
     @Override
     public List<Long> getEpisodeIds(long feedId) {
         return episodeIds;
+    }
+
+    @Override
+    public void setUserCategories(long feedId, List<String> categories) {
+        userCategories.put(feedId, new ArrayList<>(categories));
+    }
+
+    @Override
+    public List<CategoryTag> getCategoryTags(long feedId) {
+        List<CategoryTag> tags = new ArrayList<>();
+        List<String> names = userCategories.get(feedId);
+        if (names != null) {
+            for (String name : names) {
+                tags.add(new CategoryTag(name, CategoryTag.ORIGIN_USER));
+            }
+        }
+        return tags;
+    }
+
+    @Override
+    public LiveData<List<String>> observeCustomCategories() {
+        return customCategories;
+    }
+
+    @Override
+    public void createCustomCategory(String name) {
+        List<String> current = customCategories.getValue();
+        List<String> updated = current == null ? new ArrayList<>() : new ArrayList<>(current);
+        if (!updated.contains(name)) {
+            updated.add(name);
+            customCategories.setValue(updated);
+        }
+    }
+
+    @Override
+    public void renameCustomCategory(String oldName, String newName) {
+        List<String> current = customCategories.getValue();
+        if (current == null) {
+            return;
+        }
+        List<String> updated = new ArrayList<>();
+        for (String name : current) {
+            updated.add(oldName.equals(name) ? newName : name);
+        }
+        customCategories.setValue(updated);
+    }
+
+    @Override
+    public void setNotifyEnabled(long feedId, boolean enabled) {
+        notifyEnabled.put(feedId, enabled);
+    }
+
+    final java.util.Map<Long, Boolean> notifyEnabled = new java.util.HashMap<>();
+
+    @Override
+    public void moveCustomCategory(String name, int direction) {
+        List<String> current = customCategories.getValue();
+        if (current == null) {
+            return;
+        }
+        int index = current.indexOf(name);
+        int target = index + direction;
+        if (index < 0 || target < 0 || target >= current.size()) {
+            return;
+        }
+        List<String> updated = new ArrayList<>(current);
+        String moved = updated.remove(index);
+        updated.add(target, moved);
+        customCategories.setValue(updated);
+    }
+
+    @Override
+    public void deleteCustomCategory(String name) {
+        List<String> current = customCategories.getValue();
+        if (current == null) {
+            return;
+        }
+        List<String> updated = new ArrayList<>();
+        for (String item : current) {
+            if (!name.equals(item)) {
+                updated.add(item);
+            }
+        }
+        customCategories.setValue(updated);
     }
 }

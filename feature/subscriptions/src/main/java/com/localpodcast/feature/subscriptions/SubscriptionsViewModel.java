@@ -11,12 +11,14 @@ import com.localpodcast.core.common.concurrent.TaskRunner;
 import com.localpodcast.core.common.event.Event;
 import com.localpodcast.core.common.file.OpmlFileStore;
 import com.localpodcast.core.download.DownloadWorkCanceller;
+import com.localpodcast.core.download.NetworkAvailability;
 import com.localpodcast.core.model.Category;
 import com.localpodcast.core.model.FeedSummary;
 import com.localpodcast.core.model.OpmlExportResult;
 import com.localpodcast.core.model.OpmlImportResult;
 import com.localpodcast.core.model.RefreshResult;
 import com.localpodcast.core.model.SubscriptionResult;
+import com.localpodcast.core.model.repository.DiscoverSettingsRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.OpmlRepository;
 
@@ -43,6 +45,8 @@ public class SubscriptionsViewModel extends ViewModel {
     private final OpmlRepository opmlRepository;
     private final OpmlFileStore fileStore;
     private final DownloadWorkCanceller workCanceller;
+    private final DiscoverSettingsRepository discoverSettings;
+    private final NetworkAvailability networkAvailability;
     private final TaskRunner taskRunner;
 
     private final MediatorLiveData<SubscriptionsUiState> uiState = new MediatorLiveData<>();
@@ -54,18 +58,24 @@ public class SubscriptionsViewModel extends ViewModel {
     private String selectedCategory;
     private boolean refreshing;
     private String errorMessage;
+    private boolean discoverAvailable;
 
     @Inject
     public SubscriptionsViewModel(FeedRepository feedRepository, OpmlRepository opmlRepository,
                                   OpmlFileStore fileStore, DownloadWorkCanceller workCanceller,
+                                  DiscoverSettingsRepository discoverSettings,
+                                  NetworkAvailability networkAvailability,
                                   TaskRunner taskRunner) {
         this.feedRepository = feedRepository;
         this.opmlRepository = opmlRepository;
         this.fileStore = fileStore;
         this.workCanceller = workCanceller;
+        this.discoverSettings = discoverSettings;
+        this.networkAvailability = networkAvailability;
         this.taskRunner = taskRunner;
 
-        uiState.setValue(new SubscriptionsUiState(feeds, feeds, categories, null, false, null));
+        uiState.setValue(new SubscriptionsUiState(feeds, feeds, categories, null, false, null, false));
+        refreshDiscoverAvailability();
         uiState.addSource(feedRepository.observeFeedSummaries(), summaries -> {
             feeds = summaries == null ? Collections.emptyList() : summaries;
             publish();
@@ -153,6 +163,8 @@ public class SubscriptionsViewModel extends ViewModel {
             refreshing = false;
             if (result != null && result.isFailed()) {
                 errorMessage = result.getMessage() == null ? "刷新失败，请重试" : result.getMessage();
+            } else if (result != null && result.getSwitchedSourceUrl() != null) {
+                messages.postValue(new Event<>("已切换到备用源"));
             }
             publishFromBackground();
         });
@@ -166,6 +178,8 @@ public class SubscriptionsViewModel extends ViewModel {
             RefreshResult result = feedRepository.refreshFeed(feedId);
             if (result != null && result.isFailed()) {
                 messages.postValue(new Event<>("刷新失败：" + result.getMessage()));
+            } else if (result != null && result.getSwitchedSourceUrl() != null) {
+                messages.postValue(new Event<>("已切换到备用源"));
             }
         });
     }
@@ -210,14 +224,68 @@ public class SubscriptionsViewModel extends ViewModel {
         });
     }
 
+    /** 观察自定义分类定义。 */
+    public LiveData<List<String>> observeCustomCategories() {
+        return feedRepository.observeCustomCategories();
+    }
+
+    /** 新建自定义分类。 */
+    public void createCustomCategory(String name) {
+        String normalized = name == null ? "" : name.trim();
+        if (normalized.isEmpty()) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            feedRepository.createCustomCategory(normalized);
+            messages.postValue(new Event<>("已新建分类：" + normalized));
+        });
+    }
+
+    /** 重命名自定义分类（冲突时合并）。 */
+    public void renameCustomCategory(String oldName, String newName) {
+        String normalized = newName == null ? "" : newName.trim();
+        if (normalized.isEmpty()) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            feedRepository.renameCustomCategory(oldName, normalized);
+            messages.postValue(new Event<>("已重命名分类"));
+        });
+    }
+
+    /** 删除自定义分类（源分类不受影响）。 */
+    public void deleteCustomCategory(String name) {
+        taskRunner.execute(() -> {
+            feedRepository.deleteCustomCategory(name);
+            messages.postValue(new Event<>("已删除分类：" + name));
+        });
+    }
+
+    /** 调整自定义分类排序；direction 为 -1 上移、+1 下移。 */
+    public void moveCustomCategory(String name, int direction) {
+        taskRunner.execute(() -> feedRepository.moveCustomCategory(name, direction));
+    }
+
+    /**
+     * 重新评估发现入口可见性：总开关开启且当前有网络时才显示入口。
+     */
+    public void refreshDiscoverAvailability() {
+        taskRunner.execute(() -> {
+            boolean available = discoverSettings != null && networkAvailability != null
+                    && discoverSettings.isDiscoverEnabled() && networkAvailability.isConnected();
+            discoverAvailable = available;
+            publishFromBackground();
+        });
+    }
+
     private void publish() {
         uiState.setValue(new SubscriptionsUiState(feeds, filterByCategory(feeds, selectedCategory),
-                categories, selectedCategory, refreshing, errorMessage));
+                categories, selectedCategory, refreshing, errorMessage, discoverAvailable));
     }
 
     private void publishFromBackground() {
         uiState.postValue(new SubscriptionsUiState(feeds, filterByCategory(feeds, selectedCategory),
-                categories, selectedCategory, refreshing, errorMessage));
+                categories, selectedCategory, refreshing, errorMessage, discoverAvailable));
     }
 
     /** 按分类过滤订阅；“未分类”表示没有分类的订阅。 */

@@ -18,12 +18,14 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 
 import com.localpodcast.core.common.file.OpmlFileStore;
 import com.localpodcast.core.download.DownloadWorkCanceller;
+import com.localpodcast.core.download.NetworkAvailability;
 import com.localpodcast.core.model.Category;
 import com.localpodcast.core.model.Feed;
 import com.localpodcast.core.model.FeedSummary;
 import com.localpodcast.core.model.OpmlImportResult;
 import com.localpodcast.core.model.RefreshResult;
 import com.localpodcast.core.model.SubscriptionResult;
+import com.localpodcast.core.model.repository.DiscoverSettingsRepository;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -54,6 +56,8 @@ public class SubscriptionsViewModelTest {
     private FakeOpmlRepository opmlRepository;
     private OpmlFileStore fileStore;
     private DownloadWorkCanceller workCanceller;
+    private FakeDiscoverSettings discoverSettings;
+    private FakeNetworkAvailability networkAvailability;
     private SubscriptionsViewModel viewModel;
 
     @Before
@@ -62,8 +66,10 @@ public class SubscriptionsViewModelTest {
         opmlRepository = new FakeOpmlRepository();
         fileStore = mock(OpmlFileStore.class);
         workCanceller = mock(DownloadWorkCanceller.class);
+        discoverSettings = new FakeDiscoverSettings();
+        networkAvailability = new FakeNetworkAvailability();
         viewModel = new SubscriptionsViewModel(feedRepository, opmlRepository, fileStore,
-                workCanceller, Runnable::run);
+                workCanceller, discoverSettings, networkAvailability, Runnable::run);
         // 激活状态数据流：界面层通过观察该 LiveData 驱动渲染
         viewModel.getUiState().observeForever(state -> {
         });
@@ -250,6 +256,23 @@ public class SubscriptionsViewModelTest {
     }
 
     @Test
+    public void discoverEntryIsVisibleOnlyWhenEnabledAndOnline() {
+        discoverSettings.enabled = true;
+        networkAvailability.connected = true;
+        viewModel.refreshDiscoverAvailability();
+        assertTrue(viewModel.getUiState().getValue().isDiscoverAvailable());
+
+        networkAvailability.connected = false;
+        viewModel.refreshDiscoverAvailability();
+        assertFalse(viewModel.getUiState().getValue().isDiscoverAvailable());
+
+        networkAvailability.connected = true;
+        discoverSettings.enabled = false;
+        viewModel.refreshDiscoverAvailability();
+        assertFalse(viewModel.getUiState().getValue().isDiscoverAvailable());
+    }
+
+    @Test
     public void addingSubscriptionDoesNotWriteToDatabaseDirectly() throws IOException {
         viewModel.addSubscription("https://example.com/feed.xml");
 
@@ -262,6 +285,57 @@ public class SubscriptionsViewModelTest {
         String message = viewModel.getMessages().getValue().consume();
         assertNotNull(message);
         return message;
+    }
+
+    private static final class FakeDiscoverSettings implements DiscoverSettingsRepository {
+        boolean enabled = true;
+        String baseUrl = DEFAULT_DIRECTORY_BASE_URL;
+        String country = DEFAULT_DIRECTORY_COUNTRY;
+
+        @Override
+        public boolean isDiscoverEnabled() {
+            return enabled;
+        }
+
+        @Override
+        public void setDiscoverEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        @Override
+        public String getDirectoryBaseUrl() {
+            return baseUrl;
+        }
+
+        @Override
+        public void setDirectoryBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        @Override
+        public String getDirectoryCountry() {
+            return country;
+        }
+
+        @Override
+        public void setDirectoryCountry(String country) {
+            this.country = country;
+        }
+    }
+
+    private static final class FakeNetworkAvailability implements NetworkAvailability {
+        boolean connected = true;
+        boolean unmetered = true;
+
+        @Override
+        public boolean isConnected() {
+            return connected;
+        }
+
+        @Override
+        public boolean isUnmetered() {
+            return unmetered;
+        }
     }
 
     private static FeedSummary summary(long id, String category) {

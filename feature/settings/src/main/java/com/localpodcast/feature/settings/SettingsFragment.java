@@ -15,6 +15,7 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
+import com.localpodcast.core.common.navigation.AppNavigator;
 import com.localpodcast.feature.settings.databinding.FragmentSettingsBinding;
 
 import dagger.hilt.android.AndroidEntryPoint;
@@ -58,6 +59,22 @@ public class SettingsFragment extends Fragment {
                 viewModel.setAutoCleanupEnabled(checked));
         binding.wifiOnlySwitch.setOnCheckedChangeListener((button, checked) ->
                 viewModel.setAutoDownloadWifiOnly(checked));
+        binding.discoverEnabledSwitch.setOnCheckedChangeListener((button, checked) ->
+                viewModel.setDiscoverEnabled(checked));
+        binding.subscriptionNotificationsSwitch.setOnCheckedChangeListener((button, checked) -> {
+            if (!checked) {
+                viewModel.setSubscriptionNotificationsEnabled(false);
+                return;
+            }
+            AppNavigator navigator = getActivity() instanceof AppNavigator
+                    ? (AppNavigator) getActivity() : null;
+            if (navigator != null) {
+                navigator.requestNotificationPermission(
+                        () -> viewModel.setSubscriptionNotificationsEnabled(true));
+            } else {
+                viewModel.setSubscriptionNotificationsEnabled(true);
+            }
+        });
     }
 
     @Override
@@ -88,6 +105,14 @@ public class SettingsFragment extends Fragment {
         }
         if (binding.wifiOnlySwitch.isChecked() != state.isAutoDownloadWifiOnly()) {
             binding.wifiOnlySwitch.setChecked(state.isAutoDownloadWifiOnly());
+        }
+        if (binding.subscriptionNotificationsSwitch.isChecked()
+                != state.isSubscriptionNotificationsEnabled()) {
+            binding.subscriptionNotificationsSwitch.setChecked(
+                    state.isSubscriptionNotificationsEnabled());
+        }
+        if (binding.discoverEnabledSwitch.isChecked() != state.isDiscoverEnabled()) {
+            binding.discoverEnabledSwitch.setChecked(state.isDiscoverEnabled());
         }
     }
 

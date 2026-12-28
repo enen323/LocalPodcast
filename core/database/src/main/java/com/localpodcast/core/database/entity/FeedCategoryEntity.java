@@ -24,4 +24,9 @@ public class FeedCategoryEntity {
     @NonNull
     @ColumnInfo(name = "category")
     public String category = "";
+
+    /** 分类来源：FEED（订阅源/OPML）或 USER（用户手动指定）。 */
+    @NonNull
+    @ColumnInfo(name = "origin", defaultValue = "FEED")
+    public String origin = "FEED";
 }

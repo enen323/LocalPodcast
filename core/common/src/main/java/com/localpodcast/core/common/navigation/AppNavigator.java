@@ -13,8 +13,14 @@ public interface AppNavigator {
     /** 打开剧集详情页。 */
     void openEpisodeDetail(long episodeId);
 
+    /** 打开新节目收件箱。 */
+    void openInbox();
+
     /** 打开搜索页。 */
     void openSearch();
+
+    /** 打开播客发现页。 */
+    void openDiscover();
 
     /** 打开收藏页。 */
     void openFavorites();
@@ -53,4 +59,17 @@ public interface AppNavigator {
 
     /** 打开设置页。 */
     void openSettings();
+
+    /**
+     * 打开播客问答页。
+     *
+     * @param episodeId 0 表示整个本地播客库，&gt;0 表示仅对该期提问
+     */
+    void openKnowledgeAsk(long episodeId);
+
+    /** 打开指定剧集的知识卡片页。 */
+    void openKnowledgeCard(long episodeId);
+
+    /** 必要时申请通知权限（Android 13+）；授权或无需申请时执行回调。 */
+    void requestNotificationPermission(Runnable onReady);
 }

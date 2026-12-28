@@ -17,16 +17,25 @@ public final class SubscriptionsUiState {
     private final String selectedCategory;
     private final boolean refreshing;
     private final String errorMessage;
+    private final boolean discoverAvailable;
 
     public SubscriptionsUiState(List<FeedSummary> feeds, List<FeedSummary> visibleFeeds,
                                 List<Category> categories, String selectedCategory,
                                 boolean refreshing, String errorMessage) {
+        this(feeds, visibleFeeds, categories, selectedCategory, refreshing, errorMessage, false);
+    }
+
+    public SubscriptionsUiState(List<FeedSummary> feeds, List<FeedSummary> visibleFeeds,
+                                List<Category> categories, String selectedCategory,
+                                boolean refreshing, String errorMessage,
+                                boolean discoverAvailable) {
         this.feeds = unmodifiable(feeds);
         this.visibleFeeds = unmodifiable(visibleFeeds);
         this.categories = unmodifiable(categories);
         this.selectedCategory = selectedCategory;
         this.refreshing = refreshing;
         this.errorMessage = errorMessage;
+        this.discoverAvailable = discoverAvailable;
     }
 
     /** 全部订阅。 */
@@ -62,6 +71,11 @@ public final class SubscriptionsUiState {
     /** 是否可以重试（有错误时为 true）。 */
     public boolean canRetry() {
         return errorMessage != null && !errorMessage.isEmpty();
+    }
+
+    /** 发现入口是否可用（总开关开启且当前有网络）。 */
+    public boolean isDiscoverAvailable() {
+        return discoverAvailable;
     }
 
     /** 是否完全没有订阅。 */

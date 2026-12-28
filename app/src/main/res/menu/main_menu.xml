@@ -8,6 +8,11 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_knowledge"
+        android:title="@string/action_knowledge"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_settings"
         android:title="@string/nav_settings"
         app:showAsAction="never" />

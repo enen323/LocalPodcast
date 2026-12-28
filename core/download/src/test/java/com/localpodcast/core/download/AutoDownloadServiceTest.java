@@ -324,5 +324,45 @@ public class AutoDownloadServiceTest {
         public LiveData<List<FeedSummary>> observeFeedSummaries() {
             return new MutableLiveData<>(new ArrayList<>());
         }
+
+        @Override
+        public void setUserCategories(long feedId, List<String> categories) {
+            // 测试替身不落库
+        }
+
+        @Override
+        public List<com.localpodcast.core.model.CategoryTag> getCategoryTags(long feedId) {
+            return Collections.emptyList();
+        }
+
+        @Override
+        public LiveData<List<String>> observeCustomCategories() {
+            return new MutableLiveData<>(Collections.emptyList());
+        }
+
+        @Override
+        public void createCustomCategory(String name) {
+            // 测试替身不落库
+        }
+
+        @Override
+        public void renameCustomCategory(String oldName, String newName) {
+            // 测试替身不落库
+        }
+
+        @Override
+        public void deleteCustomCategory(String name) {
+            // 测试替身不落库
+        }
+
+        @Override
+        public void moveCustomCategory(String name, int direction) {
+            // 测试替身不落库
+        }
+
+        @Override
+        public void setNotifyEnabled(long feedId, boolean enabled) {
+            // 测试替身不落库
+        }
     }
 }

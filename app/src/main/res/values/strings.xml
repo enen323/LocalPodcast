@@ -3,6 +3,7 @@
     <string name="app_name">本地播客</string>
 
     <string name="nav_subscriptions">订阅</string>
+    <string name="nav_inbox">收件箱</string>
     <string name="nav_episodes">剧集</string>
     <string name="nav_favorites">收藏</string>
     <string name="nav_player">播放器</string>
@@ -10,9 +11,13 @@
     <string name="nav_stats">统计</string>
     <string name="nav_settings">设置</string>
     <string name="nav_search">搜索</string>
+    <string name="nav_discover">发现播客</string>
     <string name="nav_queue">播放队列</string>
     <string name="nav_feed_detail">节目详情</string>
     <string name="nav_episode_detail">剧集详情</string>
+    <string name="nav_knowledge_ask">播客问答</string>
+    <string name="nav_knowledge_card">知识卡片</string>
+    <string name="action_knowledge">播客问答 / 知识卡片</string>
 
     <string name="mini_player_cover">当前播放封面</string>
     <string name="mini_player_play_pause">播放或暂停</string>
@@ -20,4 +25,6 @@
     <string name="skeleton_notice">该页面为占位实现，功能尚未接入。</string>
 
     <string name="app_notification_unavailable">通知不可用，后台播放仍可继续</string>
+    <string name="subscription_updates_channel_name">订阅更新</string>
+    <string name="subscription_updates_channel_description">已开启通知的订阅有新剧集时汇总提醒</string>
 </resources>

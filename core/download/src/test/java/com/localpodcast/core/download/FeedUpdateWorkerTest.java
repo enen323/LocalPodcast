@@ -20,6 +20,7 @@ import com.localpodcast.core.model.RefreshResult;
 import com.localpodcast.core.model.RefreshInterval;
 import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.SettingsRepository;
+import com.localpodcast.core.model.repository.SubscriptionUpdateNotifier;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -37,12 +38,14 @@ public class FeedUpdateWorkerTest {
     private Context context;
     private FeedRepository feedRepository;
     private SettingsRepository settingsRepository;
+    private SubscriptionUpdateNotifier notifier;
 
     @Before
     public void setUp() {
         context = ApplicationProvider.getApplicationContext();
         feedRepository = mock(FeedRepository.class);
         settingsRepository = mock(SettingsRepository.class);
+        notifier = mock(SubscriptionUpdateNotifier.class);
         when(feedRepository.refreshAll()).thenReturn(RefreshResult.notModified(304));
     }
 
@@ -54,6 +57,7 @@ public class FeedUpdateWorkerTest {
 
         assertTrue(result instanceof ListenableWorker.Result.Success);
         verify(feedRepository, times(1)).refreshAll();
+        verify(notifier, times(1)).notifySubscriptionUpdates();
     }
 
     @Test
@@ -64,6 +68,7 @@ public class FeedUpdateWorkerTest {
 
         assertTrue(result instanceof ListenableWorker.Result.Success);
         verify(feedRepository, never()).refreshAll();
+        verify(notifier, never()).notifySubscriptionUpdates();
     }
 
     @Test
@@ -96,7 +101,7 @@ public class FeedUpdateWorkerTest {
                                                        @NonNull String workerClassName,
                                                        @NonNull WorkerParameters parameters) {
                         return new FeedUpdateWorker(appContext, parameters, feedRepository,
-                                settingsRepository);
+                                settingsRepository, notifier);
                     }
                 })
                 .build();

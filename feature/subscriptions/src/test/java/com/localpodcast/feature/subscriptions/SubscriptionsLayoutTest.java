@@ -60,6 +60,8 @@ public class SubscriptionsLayoutTest {
         assertNotNull(binding.updated);
         assertNotNull(binding.errorText);
         assertNotNull(binding.refreshButton);
+        assertNotNull(binding.sourcesButton);
+        assertNotNull(binding.healthText);
         assertNotNull(binding.removeButton);
     }
 

@@ -52,6 +52,123 @@ public final class Migrations {
         }
     };
 
+    /** 4 → 5：新增转写文本、检索分块与知识卡片表（播客问答 / 自动章节与摘要）。 */
+    public static final Migration MIGRATION_4_5 = new Migration(4, 5) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS `episode_transcripts` ("
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`source` TEXT, "
+                    + "`segments_json` TEXT, "
+                    + "`segment_count` INTEGER NOT NULL, "
+                    + "`updated_at` INTEGER NOT NULL, "
+                    + "PRIMARY KEY(`episode_id`), "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_episode_transcripts_episode_id`"
+                    + " ON `episode_transcripts` (`episode_id`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `transcript_chunks` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`feed_id` INTEGER NOT NULL, "
+                    + "`start_ms` INTEGER NOT NULL, "
+                    + "`end_ms` INTEGER NOT NULL, "
+                    + "`text` TEXT, "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_transcript_chunks_episode_id`"
+                    + " ON `transcript_chunks` (`episode_id`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_transcript_chunks_feed_id`"
+                    + " ON `transcript_chunks` (`feed_id`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `knowledge_cards` ("
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`feed_id` INTEGER NOT NULL, "
+                    + "`episode_title` TEXT, "
+                    + "`feed_title` TEXT, "
+                    + "`summary` TEXT, "
+                    + "`keywords_json` TEXT, "
+                    + "`persons_json` TEXT, "
+                    + "`books_json` TEXT, "
+                    + "`links_json` TEXT, "
+                    + "`chapters_json` TEXT, "
+                    + "`source` TEXT, "
+                    + "`generated_at` INTEGER NOT NULL, "
+                    + "PRIMARY KEY(`episode_id`), "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_knowledge_cards_episode_id`"
+                    + " ON `knowledge_cards` (`episode_id`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_knowledge_cards_feed_id`"
+                    + " ON `knowledge_cards` (`feed_id`)");
+        }
+    };
+
+    /** 5 → 6：新增收件箱、自定义分类、更新通知与健康检查字段。 */
+    public static final Migration MIGRATION_5_6 = new Migration(5, 6) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS `inbox_entries` ("
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`archived_at` INTEGER, "
+                    + "`received_at` INTEGER NOT NULL, "
+                    + "PRIMARY KEY(`episode_id`), "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_inbox_entries_archived_at`"
+                    + " ON `inbox_entries` (`archived_at`)");
+
+            // 老用户不会被历史剧集灌满收件箱：基线为迁移执行时刻
+            database.execSQL("INSERT OR REPLACE INTO `app_meta` (`key`, `value`) VALUES"
+                    + " ('inbox_baseline_at', '" + System.currentTimeMillis() + "')");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `custom_categories` ("
+                    + "`name` TEXT NOT NULL, "
+                    + "`sort_order` INTEGER NOT NULL DEFAULT 0, "
+                    + "`created_at` INTEGER NOT NULL, "
+                    + "PRIMARY KEY(`name`))");
+
+            database.execSQL("ALTER TABLE `feed_categories` ADD COLUMN `origin`"
+                    + " TEXT NOT NULL DEFAULT 'FEED'");
+
+            database.execSQL("ALTER TABLE `feeds` ADD COLUMN `notify_enabled`"
+                    + " INTEGER NOT NULL DEFAULT 0");
+            database.execSQL("ALTER TABLE `feeds` ADD COLUMN `consecutive_failures`"
+                    + " INTEGER NOT NULL DEFAULT 0");
+            database.execSQL("ALTER TABLE `feeds` ADD COLUMN `last_error_type` TEXT");
+            database.execSQL("ALTER TABLE `feeds` ADD COLUMN `last_health_check_at` INTEGER");
+        }
+    };
+
+    /** 6 → 7：新增多 RSS 源表，并为既有订阅写入当前生效主源。 */
+    public static final Migration MIGRATION_6_7 = new Migration(6, 7) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS `feed_sources` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`feed_id` INTEGER NOT NULL, "
+                    + "`url` TEXT NOT NULL, "
+                    + "`priority` INTEGER NOT NULL DEFAULT 0, "
+                    + "`etag` TEXT, "
+                    + "`last_modified` TEXT, "
+                    + "`status` TEXT NOT NULL, "
+                    + "`last_error` TEXT, "
+                    + "`last_success_at` INTEGER, "
+                    + "FOREIGN KEY(`feed_id`) REFERENCES `feeds`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_feed_sources_feed_id`"
+                    + " ON `feed_sources` (`feed_id`)");
+            database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_feed_sources_url`"
+                    + " ON `feed_sources` (`url`)");
+            database.execSQL("INSERT OR IGNORE INTO `feed_sources`"
+                    + " (`feed_id`, `url`, `priority`, `etag`, `last_modified`, `status`,"
+                    + " `last_error`, `last_success_at`)"
+                    + " SELECT `id`, `url`, 0, `etag`, `last_modified`, 'ACTIVE',"
+                    + " `last_error`, `last_success_at` FROM `feeds`");
+        }
+    };
+
     private Migrations() {
     }
 }
