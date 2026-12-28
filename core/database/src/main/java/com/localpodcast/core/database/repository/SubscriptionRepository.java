@@ -2,24 +2,33 @@ package com.localpodcast.core.database.repository;
 
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MediatorLiveData;
+import androidx.lifecycle.Transformations;
 
 import com.localpodcast.core.common.concurrent.SingleFlight;
 import com.localpodcast.core.common.concurrent.WriteQueue;
 import com.localpodcast.core.common.text.UrlNormalizer;
 import com.localpodcast.core.common.time.Clock;
 import com.localpodcast.core.database.AppDatabase;
+import com.localpodcast.core.database.dao.AppMetaDao;
+import com.localpodcast.core.database.dao.CustomCategoryDao;
 import com.localpodcast.core.database.dao.EpisodeDao;
 import com.localpodcast.core.database.dao.FeedDao;
+import com.localpodcast.core.database.dao.InboxDao;
+import com.localpodcast.core.database.entity.AppMetaEntity;
 import com.localpodcast.core.database.entity.CategoryCount;
+import com.localpodcast.core.database.entity.CustomCategoryEntity;
 import com.localpodcast.core.database.entity.EpisodeEntity;
 import com.localpodcast.core.database.entity.FeedCategoryEntity;
 import com.localpodcast.core.database.entity.FeedEntity;
 import com.localpodcast.core.database.entity.FeedLatestEpisode;
+import com.localpodcast.core.database.entity.FeedSourceEntity;
 import com.localpodcast.core.database.entity.FeedUnreadCount;
 import com.localpodcast.core.database.mapper.DomainMappers;
 import com.localpodcast.core.model.Category;
+import com.localpodcast.core.model.CategoryTag;
 import com.localpodcast.core.model.Episode;
 import com.localpodcast.core.model.Feed;
+import com.localpodcast.core.model.FeedHealth;
 import com.localpodcast.core.model.FeedRefreshListener;
 import com.localpodcast.core.model.FeedSummary;
 import com.localpodcast.core.model.FetchResult;
@@ -51,6 +60,9 @@ public final class SubscriptionRepository implements FeedRepository {
     private final AppDatabase database;
     private final FeedDao feedDao;
     private final EpisodeDao episodeDao;
+    private final InboxDao inboxDao;
+    private final AppMetaDao appMetaDao;
+    private final CustomCategoryDao customCategoryDao;
     private final FeedHttpClient httpClient;
     private final FeedParser parser;
     private final WriteQueue writeQueue;
@@ -77,6 +89,9 @@ public final class SubscriptionRepository implements FeedRepository {
         this.database = database;
         this.feedDao = database.feedDao();
         this.episodeDao = database.episodeDao();
+        this.inboxDao = database.inboxDao();
+        this.appMetaDao = database.appMetaDao();
+        this.customCategoryDao = database.customCategoryDao();
         this.httpClient = httpClient;
         this.parser = parser;
         this.writeQueue = writeQueue;
@@ -181,12 +196,14 @@ public final class SubscriptionRepository implements FeedRepository {
         long now = clock.nowMillis();
         FetchResult fetch = httpClient.fetch(normalized, null, null);
         if (fetch.isError()) {
-            long feedId = write(() -> insertFailedFeed(normalized, fetch.getErrorMessage(), now));
+            String category = FeedHealth.categorize(fetch.getErrorType(), fetch.getHttpCode()).name();
+            write(() -> insertFailedFeed(normalized, fetch.getErrorMessage(), category, now));
             return SubscriptionResult.failed(fetch.getErrorMessage());
         }
         ParseResult parsed = parser.parse(fetch.getBody(), normalized);
         if (!parsed.isSuccess()) {
-            long feedId = write(() -> insertFailedFeed(normalized, parsed.getErrorMessage(), now));
+            write(() -> insertFailedFeed(normalized, parsed.getErrorMessage(),
+                    FeedHealth.parseError().name(), now));
             return SubscriptionResult.failed(parsed.getErrorMessage());
         }
         long feedId = write(() -> persistFeed(parsed, fetch, now));
@@ -269,39 +286,95 @@ public final class SubscriptionRepository implements FeedRepository {
         }
     }
 
-    /** 单个订阅的刷新逻辑。 */
+    /** 单个订阅的刷新逻辑：按优先级依次尝试各源，主源失效时自动切换到可用备源。 */
     private RefreshResult doRefreshFeed(long feedId) {
         FeedEntity feed = feedDao.findById(feedId);
         if (feed == null) {
             return RefreshResult.failed("订阅不存在", 0);
         }
         long now = clock.nowMillis();
-        FetchResult fetch = httpClient.fetch(feed.url, feed.etag, feed.lastModified);
-        if (fetch.isNotModified()) {
-            write(() -> feedDao.markSuccess(feedId, now));
-            return RefreshResult.notModified(fetch.getHttpCode());
+        List<FeedSourceEntity> sources = database.feedSourceDao().getByFeed(feedId);
+        if (sources.isEmpty()) {
+            FeedSourceRepositoryImpl.seedPrimarySource(database, feedId, now);
+            sources = database.feedSourceDao().getByFeed(feedId);
         }
-        if (fetch.isError()) {
-            write(() -> feedDao.markFailure(feedId, fetch.getErrorMessage(), now));
-            return RefreshResult.failed(fetch.getErrorMessage(), fetch.getHttpCode());
+        String lastError = "订阅源刷新失败";
+        String lastCategory = FeedHealth.ErrorCategory.UNKNOWN.name();
+        int lastHttpCode = 0;
+        for (FeedSourceEntity source : sources) {
+            boolean switched = !feed.url.equals(source.url);
+            FetchResult fetch = httpClient.fetch(source.url, source.etag, source.lastModified);
+            if (fetch.isNotModified()) {
+                write(() -> database.runInTransaction(() -> {
+                    feedDao.markSuccess(feedId, now);
+                    if (switched) {
+                        database.feedSourceDao().updateState(source.id,
+                                FeedSourceEntity.STATUS_ACTIVE, null, now,
+                                source.etag, source.lastModified);
+                        FeedSourceRepositoryImpl.promoteSource(database, feedId, source.id, now);
+                    } else {
+                        database.feedSourceDao().updateState(source.id,
+                                FeedSourceEntity.STATUS_ACTIVE, null, now,
+                                source.etag, source.lastModified);
+                    }
+                    return null;
+                }));
+                return switched
+                        ? RefreshResult.updated(200, 0, 0, 0, 0, source.url)
+                        : RefreshResult.notModified(fetch.getHttpCode());
+            }
+            if (fetch.isError()) {
+                lastError = fetch.getErrorMessage();
+                lastHttpCode = fetch.getHttpCode();
+                lastCategory = FeedHealth.categorize(fetch.getErrorType(), fetch.getHttpCode()).name();
+                String error = lastError;
+                String category = lastCategory;
+                write(() -> recordSourceFailure(source, error, category, now));
+                continue;
+            }
+            ParseResult parsed = parser.parse(fetch.getBody(), source.url);
+            if (!parsed.isSuccess()) {
+                lastError = parsed.getErrorMessage();
+                lastHttpCode = fetch.getHttpCode();
+                lastCategory = FeedHealth.parseError().name();
+                String error = lastError;
+                String category = lastCategory;
+                write(() -> recordSourceFailure(source, error, category, now));
+                continue;
+            }
+            final FeedSourceEntity activeSource = source;
+            RefreshCounts counts = write(() -> database.runInTransaction(() -> {
+                database.feedSourceDao().updateState(activeSource.id,
+                        FeedSourceEntity.STATUS_ACTIVE, null, now,
+                        fetch.getEtag(), fetch.getLastModified());
+                if (switched) {
+                    FeedSourceRepositoryImpl.promoteSource(database, feedId, activeSource.id, now);
+                }
+                feedDao.updateMetadata(feedId, parsed.getFeed().title, parsed.getFeed().siteUrl,
+                        parsed.getFeed().description, parsed.getFeed().imageUrl, parsed.getFeed().author,
+                        fetch.getEtag(), fetch.getLastModified(), now);
+                replaceCategories(feedId, parsed.getFeed().categories);
+                UpsertOutcome outcome = upsertEpisodes(feedId, parsed.getEpisodes(), now, switched);
+                insertInboxEntries(outcome.addedIds, now);
+                int missing = markMissing(feedId, outcome.effectiveGuids, now);
+                return new RefreshCounts(outcome.addedIds.size(),
+                        parsed.getEpisodes().size() - outcome.addedIds.size(), missing);
+            }));
+            notifyRefreshed(feedId);
+            return RefreshResult.updated(fetch.getHttpCode(), counts.added, counts.updated, counts.missing,
+                    parsed.getSkippedItems().size(), switched ? source.url : null);
         }
-        ParseResult parsed = parser.parse(fetch.getBody(), feed.url);
-        if (!parsed.isSuccess()) {
-            write(() -> feedDao.markFailure(feedId, parsed.getErrorMessage(), now));
-            return RefreshResult.failed(parsed.getErrorMessage(), fetch.getHttpCode());
-        }
-        RefreshCounts counts = write(() -> database.runInTransaction(() -> {
-            feedDao.updateMetadata(feedId, parsed.getFeed().title, parsed.getFeed().siteUrl,
-                    parsed.getFeed().description, parsed.getFeed().imageUrl, parsed.getFeed().author,
-                    fetch.getEtag(), fetch.getLastModified(), now);
-            replaceCategories(feedId, parsed.getFeed().categories);
-            int added = upsertEpisodes(feedId, parsed.getEpisodes(), now);
-            int missing = markMissing(feedId, parsed.getEpisodes(), now);
-            return new RefreshCounts(added, parsed.getEpisodes().size() - added, missing);
-        }));
-        notifyRefreshed(feedId);
-        return RefreshResult.updated(fetch.getHttpCode(), counts.added, counts.updated, counts.missing,
-                parsed.getSkippedItems().size());
+        String error = lastError;
+        String category = lastCategory;
+        write(() -> feedDao.markFailureWithHealth(feedId, error, category, now));
+        return RefreshResult.failed(error, lastHttpCode);
+    }
+
+    private void recordSourceFailure(FeedSourceEntity source, String error, String category, long now) {
+        String status = FeedHealth.ErrorCategory.INVALID.name().equals(category)
+                ? FeedSourceEntity.STATUS_BROKEN : source.status;
+        database.feedSourceDao().updateState(source.id, status,
+                error + "（" + category + "）", source.lastSuccessAt, source.etag, source.lastModified);
     }
 
     @Override
@@ -313,10 +386,14 @@ public final class SubscriptionRepository implements FeedRepository {
         int skipped = 0;
         int notModified = 0;
         int failed = 0;
+        String switchedSourceUrl = null;
         for (FeedEntity feed : targets) {
             RefreshResult result = refreshFeed(feed.id);
             switch (result.getStatus()) {
                 case UPDATED:
+                    if (switchedSourceUrl == null && result.getSwitchedSourceUrl() != null) {
+                        switchedSourceUrl = result.getSwitchedSourceUrl();
+                    }
                     added += result.getNewEpisodeCount();
                     updated += result.getUpdatedEpisodeCount();
                     missing += result.getMissingEpisodeCount();
@@ -336,7 +413,7 @@ public final class SubscriptionRepository implements FeedRepository {
         if (added == 0 && updated == 0 && failed == 0) {
             return RefreshResult.notModified(304);
         }
-        return RefreshResult.updated(200, added, updated, missing, skipped);
+        return RefreshResult.updated(200, added, updated, missing, skipped, switchedSourceUrl);
     }
 
     // -------------------------------------------------------------- 内部实现
@@ -356,11 +433,14 @@ public final class SubscriptionRepository implements FeedRepository {
         }
     }
 
-    private long insertFailedFeed(String url, String error, long now) {
+    private long insertFailedFeed(String url, String error, String errorType, long now) {
         FeedEntity entity = new FeedEntity();
         entity.url = url;
         entity.title = url;
         entity.lastError = error;
+        entity.lastErrorType = errorType;
+        entity.consecutiveFailures = 1;
+        entity.lastHealthCheckAt = now;
         entity.lastFetchedAt = now;
         entity.subscribedAt = now;
         entity.updatedAt = now;
@@ -387,12 +467,151 @@ public final class SubscriptionRepository implements FeedRepository {
             feedId = feedDao.findByUrl(entity.url).id;
         }
         replaceCategories(feedId, parsed.getFeed().categories);
-        upsertEpisodes(feedId, parsed.getEpisodes(), now);
+        List<Long> addedIds = upsertEpisodes(feedId, parsed.getEpisodes(), now).addedIds;
+        insertInboxEntries(addedIds, now);
+        FeedSourceRepositoryImpl.seedPrimarySource(database, feedId, now);
         return feedId;
     }
 
+    @Override
+    public void setUserCategories(long feedId, List<String> categories) {
+        long now = clock.nowMillis();
+        write(() -> database.runInTransaction(() -> {
+            feedDao.deleteUserCategoriesByNameAll(feedId);
+            if (categories == null) {
+                return null;
+            }
+            for (String category : categories) {
+                if (category == null || category.trim().isEmpty()) {
+                    continue;
+                }
+                String name = category.trim();
+                feedDao.upsertUserCategory(feedId, name);
+                ensureCustomCategory(name, now);
+            }
+            return null;
+        }));
+    }
+
+    @Override
+    public List<CategoryTag> getCategoryTags(long feedId) {
+        List<FeedCategoryEntity> rows = feedDao.getCategoriesWithOrigin(feedId);
+        List<CategoryTag> tags = new ArrayList<>(rows.size());
+        for (FeedCategoryEntity row : rows) {
+            tags.add(new CategoryTag(row.category, row.origin));
+        }
+        return tags;
+    }
+
+    @Override
+    public LiveData<List<String>> observeCustomCategories() {
+        return Transformations.map(customCategoryDao.observeAll(), entities -> {
+            List<String> names = new ArrayList<>();
+            if (entities != null) {
+                for (CustomCategoryEntity entity : entities) {
+                    names.add(entity.name);
+                }
+            }
+            return names;
+        });
+    }
+
+    @Override
+    public void createCustomCategory(String name) {
+        String normalized = name == null ? "" : name.trim();
+        if (normalized.isEmpty() || customCategoryDao.find(normalized) != null) {
+            return;
+        }
+        long now = clock.nowMillis();
+        write(() -> ensureCustomCategory(normalized, now));
+    }
+
+    @Override
+    public void renameCustomCategory(String oldName, String newName) {
+        String oldNormalized = oldName == null ? "" : oldName.trim();
+        String newNormalized = newName == null ? "" : newName.trim();
+        if (oldNormalized.isEmpty() || newNormalized.isEmpty()
+                || oldNormalized.equals(newNormalized)
+                || customCategoryDao.find(oldNormalized) == null) {
+            return;
+        }
+        write(() -> database.runInTransaction(() -> {
+            boolean targetExists = customCategoryDao.find(newNormalized) != null;
+            feedDao.mergeUserCategoryOnRename(oldNormalized, newNormalized);
+            feedDao.deleteUserCategoriesByName(oldNormalized);
+            if (targetExists) {
+                customCategoryDao.delete(oldNormalized);
+            } else {
+                customCategoryDao.rename(oldNormalized, newNormalized);
+            }
+            return null;
+        }));
+    }
+
+    @Override
+    public void deleteCustomCategory(String name) {
+        String normalized = name == null ? "" : name.trim();
+        if (normalized.isEmpty()) {
+            return;
+        }
+        write(() -> database.runInTransaction(() -> {
+            customCategoryDao.delete(normalized);
+            feedDao.deleteUserCategoriesByName(normalized);
+            return null;
+        }));
+    }
+
+    @Override
+    public void setNotifyEnabled(long feedId, boolean enabled) {
+        long now = clock.nowMillis();
+        write(() -> feedDao.updateNotifyEnabled(feedId, enabled, now));
+    }
+
+    @Override
+    public void moveCustomCategory(String name, int direction) {
+        String normalized = name == null ? "" : name.trim();
+        if (normalized.isEmpty() || (direction != -1 && direction != 1)) {
+            return;
+        }
+        write(() -> database.runInTransaction(() -> {
+            List<CustomCategoryEntity> all = customCategoryDao.getAll();
+            int index = -1;
+            for (int i = 0; i < all.size(); i++) {
+                if (normalized.equals(all.get(i).name)) {
+                    index = i;
+                    break;
+                }
+            }
+            int target = index + direction;
+            if (index < 0 || target < 0 || target >= all.size()) {
+                return null;
+            }
+            CustomCategoryEntity first = all.get(index);
+            CustomCategoryEntity second = all.get(target);
+            int order = first.sortOrder;
+            first.sortOrder = second.sortOrder;
+            second.sortOrder = order;
+            customCategoryDao.updateSortOrder(first.name, first.sortOrder);
+            customCategoryDao.updateSortOrder(second.name, second.sortOrder);
+            return null;
+        }));
+    }
+
+    /** 确保自定义分类在定义表中存在（保持排序稳定）。 */
+    private void ensureCustomCategory(String name, long now) {
+        if (customCategoryDao.find(name) != null) {
+            return;
+        }
+        CustomCategoryEntity entity = new CustomCategoryEntity();
+        entity.name = name;
+        entity.sortOrder = customCategoryDao.getAll().size();
+        entity.createdAt = now;
+        customCategoryDao.insert(entity);
+    }
+
+    /** 只删除并重写源分类，用户分类永不因刷新被删除。 */
     private void replaceCategories(long feedId, List<String> categories) {
-        feedDao.deleteCategories(feedId);
+        feedDao.deleteCategoriesByOrigin(feedId, CategoryTag.ORIGIN_FEED);
         if (categories == null) {
             return;
         }
@@ -403,39 +622,118 @@ public final class SubscriptionRepository implements FeedRepository {
             FeedCategoryEntity entity = new FeedCategoryEntity();
             entity.feedId = feedId;
             entity.category = category.trim();
+            entity.origin = CategoryTag.ORIGIN_FEED;
             feedDao.insertCategory(entity);
         }
     }
 
-    private int upsertEpisodes(long feedId, List<Episode> episodes, long now) {
+    private UpsertOutcome upsertEpisodes(long feedId, List<Episode> episodes, long now) {
+        return upsertEpisodes(feedId, episodes, now, false);
+    }
+
+    /**
+     * 返回本次新增剧集的 id 列表与本次响应中仍有效的 guid 列表（刷新入库与收件箱共用）。
+     *
+     * <p>跨源切换时不同源可能给出不同 guid，启用兜底去重避免同一剧集重复入库与重复进入收件箱；
+     * 去重命中的剧集使用本地既有 guid 参与“消失剧集”判定，避免误标为不在订阅源中。
+     */
+    private UpsertOutcome upsertEpisodes(long feedId, List<Episode> episodes, long now,
+                                         boolean dedupAcrossSources) {
+        List<Long> addedIds = new ArrayList<>();
+        List<String> effectiveGuids = new ArrayList<>();
         if (episodes == null) {
-            return 0;
+            return new UpsertOutcome(addedIds, effectiveGuids);
         }
-        int added = 0;
+        Map<String, String> mediaToGuid = null;
+        Map<String, String> titleDateToGuid = null;
+        if (dedupAcrossSources) {
+            mediaToGuid = new HashMap<>();
+            titleDateToGuid = new HashMap<>();
+            for (EpisodeEntity existing : episodeDao.getByFeed(feedId)) {
+                if (existing.enclosureUrl != null && !existing.enclosureUrl.trim().isEmpty()) {
+                    mediaToGuid.put(existing.enclosureUrl.trim(), existing.guid);
+                }
+                if (existing.title != null && existing.publishedAt != null) {
+                    String key = existing.title.trim() + '|' + existing.publishedAt;
+                    titleDateToGuid.put(key, existing.guid);
+                }
+            }
+        }
         for (Episode episode : episodes) {
             EpisodeEntity existing = episodeDao.findByGuid(feedId, episode.guid);
             EpisodeEntity entity = DomainMappers.toEntity(episode, feedId, now);
             if (existing == null) {
-                episodeDao.insert(entity);
-                added++;
+                String duplicateGuid = dedupAcrossSources
+                        ? findCrossSourceDuplicate(episode, mediaToGuid, titleDateToGuid) : null;
+                if (duplicateGuid != null) {
+                    effectiveGuids.add(duplicateGuid);
+                    continue;
+                }
+                long id = episodeDao.insert(entity);
+                addedIds.add(id > 0 ? id : episodeDao.findByGuid(feedId, episode.guid).id);
+                effectiveGuids.add(episode.guid);
+                if (dedupAcrossSources) {
+                    if (entity.enclosureUrl != null && !entity.enclosureUrl.trim().isEmpty()) {
+                        mediaToGuid.put(entity.enclosureUrl.trim(), episode.guid);
+                    }
+                    if (entity.title != null && entity.publishedAt != null) {
+                        String key = entity.title.trim() + '|' + entity.publishedAt;
+                        titleDateToGuid.put(key, episode.guid);
+                    }
+                }
             } else {
                 entity.id = existing.id;
                 entity.addedAt = existing.addedAt;
                 entity.favorite = existing.favorite;
                 entity.inFeed = true;
                 episodeDao.update(entity);
+                effectiveGuids.add(episode.guid);
             }
         }
-        return added;
+        return new UpsertOutcome(addedIds, effectiveGuids);
     }
 
-    private int markMissing(long feedId, List<Episode> episodes, long now) {
-        if (episodes == null || episodes.isEmpty()) {
-            return 0;
+    private static String findCrossSourceDuplicate(Episode episode, Map<String, String> mediaToGuid,
+                                                   Map<String, String> titleDateToGuid) {
+        if (episode.enclosureUrl != null && !episode.enclosureUrl.trim().isEmpty()) {
+            String guid = mediaToGuid.get(episode.enclosureUrl.trim());
+            if (guid != null) {
+                return guid;
+            }
         }
-        List<String> guids = new ArrayList<>(episodes.size());
-        for (Episode episode : episodes) {
-            guids.add(episode.guid);
+        if (episode.title != null && episode.publishedAt != null) {
+            return titleDateToGuid.get(episode.title.trim() + '|' + episode.publishedAt);
+        }
+        return null;
+    }
+
+    /** 在刷新事务内把新增剧集写入收件箱（时间与基线比较）。 */
+    private void insertInboxEntries(List<Long> addedIds, long receivedAt) {
+        if (addedIds == null || addedIds.isEmpty()) {
+            return;
+        }
+        long baseline = inboxBaseline();
+        for (long episodeId : addedIds) {
+            inboxDao.insertIfEligible(episodeId, baseline, receivedAt);
+        }
+    }
+
+    /** 读取收件箱基线；未配置时返回 0（新安装用户的默认行为）。 */
+    private long inboxBaseline() {
+        AppMetaEntity meta = appMetaDao.find(InboxRepositoryImpl.BASELINE_KEY);
+        if (meta == null || meta.value == null) {
+            return 0L;
+        }
+        try {
+            return Long.parseLong(meta.value);
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
+
+    private int markMissing(long feedId, List<String> guids, long now) {
+        if (guids == null || guids.isEmpty()) {
+            return 0;
         }
         return episodeDao.markMissing(feedId, guids, now);
     }
@@ -538,6 +836,17 @@ public final class SubscriptionRepository implements FeedRepository {
                 result.add(DomainMappers.toDomain(entity, categoriesByFeed.get(entity.id)));
             }
             setValue(result);
+        }
+    }
+
+    /** 剧集写入结果：新增 id + 本次响应中仍有效的 guid。 */
+    private static final class UpsertOutcome {
+        private final List<Long> addedIds;
+        private final List<String> effectiveGuids;
+
+        UpsertOutcome(List<Long> addedIds, List<String> effectiveGuids) {
+            this.addedIds = addedIds;
+            this.effectiveGuids = effectiveGuids;
         }
     }
 

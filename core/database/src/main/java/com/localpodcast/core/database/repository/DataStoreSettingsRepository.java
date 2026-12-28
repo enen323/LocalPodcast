@@ -11,9 +11,11 @@ import com.localpodcast.core.model.PlaybackEnhancements;
 import com.localpodcast.core.model.PlaybackSpeed;
 import com.localpodcast.core.model.RefreshInterval;
 import com.localpodcast.core.model.SleepTimerOption;
+import com.localpodcast.core.model.repository.DiscoverSettingsRepository;
 import com.localpodcast.core.model.repository.DownloadSettingsRepository;
 import com.localpodcast.core.model.repository.PlaybackSettingsRepository;
 import com.localpodcast.core.model.repository.SettingsRepository;
+import com.localpodcast.core.model.repository.SubscriptionNotificationSettingsRepository;
 
 /**
  * 基于 DataStore Preferences 的设置仓库。
@@ -21,7 +23,7 @@ import com.localpodcast.core.model.repository.SettingsRepository;
  * <p>使用 Java 友好的 ListenableFuture 适配（{@code datastore-guava}）读写设置项。
  */
 public final class DataStoreSettingsRepository implements SettingsRepository, PlaybackSettingsRepository,
-        DownloadSettingsRepository {
+        DownloadSettingsRepository, SubscriptionNotificationSettingsRepository, DiscoverSettingsRepository {
 
     /** 后台自动刷新间隔（小时）。 */
     public static final Preferences.Key<Integer> KEY_REFRESH_INTERVAL_HOURS =
@@ -54,6 +56,22 @@ public final class DataStoreSettingsRepository implements SettingsRepository, Pl
     /** 上次选择的睡眠定时选项。 */
     public static final Preferences.Key<String> KEY_SLEEP_TIMER_OPTION =
             PreferencesKeys.stringKey("playback_sleep_timer_option");
+
+    /** 订阅更新通知的全局开关。 */
+    public static final Preferences.Key<Boolean> KEY_SUBSCRIPTION_NOTIFICATIONS_ENABLED =
+            PreferencesKeys.booleanKey("subscription_notifications_enabled");
+
+    /** 播客发现入口开关。 */
+    public static final Preferences.Key<Boolean> KEY_DISCOVER_ENABLED =
+            PreferencesKeys.booleanKey("discover_enabled");
+
+    /** 可配置的播客目录源基地址。 */
+    public static final Preferences.Key<String> KEY_DISCOVER_DIRECTORY_BASE_URL =
+            PreferencesKeys.stringKey("discover_directory_base_url");
+
+    /** 播客目录国家/地区代码。 */
+    public static final Preferences.Key<String> KEY_DISCOVER_DIRECTORY_COUNTRY =
+            PreferencesKeys.stringKey("discover_directory_country");
 
     private final GuavaDataStore<Preferences> store;
 
@@ -196,6 +214,79 @@ public final class DataStoreSettingsRepository implements SettingsRepository, Pl
         } catch (Exception ignored) {
             // 设置写入失败时保持旧值
         }
+    }
+
+    // ---------------------------------------------------------- 订阅更新通知设置
+
+    @Override
+    public boolean isSubscriptionNotificationsEnabled() {
+        Boolean value = read(KEY_SUBSCRIPTION_NOTIFICATIONS_ENABLED);
+        return value == null || value;
+    }
+
+    @Override
+    public void setSubscriptionNotificationsEnabled(boolean enabled) {
+        write(KEY_SUBSCRIPTION_NOTIFICATIONS_ENABLED, enabled);
+    }
+
+    // ---------------------------------------------------------- 播客发现设置
+
+    @Override
+    public boolean isDiscoverEnabled() {
+        Boolean value = read(KEY_DISCOVER_ENABLED);
+        return value == null || value;
+    }
+
+    @Override
+    public void setDiscoverEnabled(boolean enabled) {
+        write(KEY_DISCOVER_ENABLED, enabled);
+    }
+
+    @Override
+    public String getDirectoryBaseUrl() {
+        String value = read(KEY_DISCOVER_DIRECTORY_BASE_URL);
+        return normalizeBaseUrl(value);
+    }
+
+    @Override
+    public void setDirectoryBaseUrl(String baseUrl) {
+        write(KEY_DISCOVER_DIRECTORY_BASE_URL, normalizeBaseUrl(baseUrl));
+    }
+
+    @Override
+    public String getDirectoryCountry() {
+        String value = read(KEY_DISCOVER_DIRECTORY_COUNTRY);
+        return normalizeCountry(value);
+    }
+
+    @Override
+    public void setDirectoryCountry(String country) {
+        write(KEY_DISCOVER_DIRECTORY_COUNTRY, normalizeCountry(country));
+    }
+
+    /** 目录源地址必须为 http/https，否则回退到默认目录。 */
+    private static String normalizeBaseUrl(String value) {
+        if (value == null) {
+            return DEFAULT_DIRECTORY_BASE_URL;
+        }
+        String trimmed = value.trim();
+        String lower = trimmed.toLowerCase(java.util.Locale.ROOT);
+        if (!(lower.startsWith("http://") || lower.startsWith("https://")) || trimmed.length() <= 8) {
+            return DEFAULT_DIRECTORY_BASE_URL;
+        }
+        return trimmed;
+    }
+
+    /** 国家/地区代码仅接受两位字母，否则回退默认值。 */
+    private static String normalizeCountry(String value) {
+        if (value == null) {
+            return DEFAULT_DIRECTORY_COUNTRY;
+        }
+        String trimmed = value.trim().toLowerCase(java.util.Locale.ROOT);
+        if (trimmed.length() != 2 || !trimmed.chars().allMatch(Character::isLetter)) {
+            return DEFAULT_DIRECTORY_COUNTRY;
+        }
+        return trimmed;
     }
 
     // ---------------------------------------------------------- 播放增强设置

@@ -1,5 +1,9 @@
 package com.localpodcast.core.network.di;
 
+import android.content.Context;
+
+import com.localpodcast.core.model.repository.PodcastDirectory;
+import com.localpodcast.core.network.DomesticPodcastDirectory;
 import com.localpodcast.core.network.FeedHttpClient;
 import com.localpodcast.core.network.HttpClientProvider;
 import com.localpodcast.core.network.OkHttpFeedHttpClient;
@@ -7,6 +11,7 @@ import com.localpodcast.core.network.OkHttpFeedHttpClient;
 import dagger.Module;
 import dagger.Provides;
 import dagger.hilt.InstallIn;
+import dagger.hilt.android.qualifiers.ApplicationContext;
 import dagger.hilt.components.SingletonComponent;
 
 import javax.inject.Singleton;
@@ -48,6 +53,13 @@ public final class NetworkModule {
     @Singleton
     public static FeedHttpClient provideFeedHttpClient(@FeedClient OkHttpClient feedClient) {
         return new OkHttpFeedHttpClient(feedClient);
+    }
+
+    /** 播客发现目录：默认使用内置国内播客 RSS 精选，不依赖境外目录接口。 */
+    @Provides
+    @Singleton
+    public static PodcastDirectory providePodcastDirectory(@ApplicationContext Context context) {
+        return new DomesticPodcastDirectory(context);
     }
 
     @Provides

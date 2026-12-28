@@ -3,6 +3,7 @@ package com.localpodcast.core.model.repository;
 import androidx.lifecycle.LiveData;
 
 import com.localpodcast.core.model.Category;
+import com.localpodcast.core.model.CategoryTag;
 import com.localpodcast.core.model.Feed;
 import com.localpodcast.core.model.FeedRefreshListener;
 import com.localpodcast.core.model.FeedSummary;
@@ -104,4 +105,28 @@ public interface FeedRepository {
      * 观察订阅首页列表：订阅信息 + 未听数量 + 最近剧集时间。
      */
     LiveData<List<FeedSummary>> observeFeedSummaries();
+
+    /** 设置某订阅的用户分类（增量更新，保留源分类）。 */
+    void setUserCategories(long feedId, List<String> categories);
+
+    /** 读取某订阅的分类标签及其来源。 */
+    List<CategoryTag> getCategoryTags(long feedId);
+
+    /** 观察用户自定义分类定义（按排序）。 */
+    LiveData<List<String>> observeCustomCategories();
+
+    /** 新建自定义分类。 */
+    void createCustomCategory(String name);
+
+    /** 重命名自定义分类（冲突时合并）。 */
+    void renameCustomCategory(String oldName, String newName);
+
+    /** 删除自定义分类（源分类不受影响）。 */
+    void deleteCustomCategory(String name);
+
+    /** 调整自定义分类排序；direction 为 -1 上移、+1 下移。 */
+    void moveCustomCategory(String name, int direction);
+
+    /** 设置单个订阅是否接收新节目更新通知。 */
+    void setNotifyEnabled(long feedId, boolean enabled);
 }

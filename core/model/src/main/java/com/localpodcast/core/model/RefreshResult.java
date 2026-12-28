@@ -25,9 +25,11 @@ public final class RefreshResult {
     private final int missingEpisodeCount;
     private final int skippedItemCount;
     private final String message;
+    private final String switchedSourceUrl;
 
     private RefreshResult(Status status, int httpCode, int newEpisodeCount, int updatedEpisodeCount,
-                          int missingEpisodeCount, int skippedItemCount, String message) {
+                          int missingEpisodeCount, int skippedItemCount, String message,
+                          String switchedSourceUrl) {
         this.status = status;
         this.httpCode = httpCode;
         this.newEpisodeCount = newEpisodeCount;
@@ -35,23 +37,31 @@ public final class RefreshResult {
         this.missingEpisodeCount = missingEpisodeCount;
         this.skippedItemCount = skippedItemCount;
         this.message = message;
+        this.switchedSourceUrl = switchedSourceUrl;
     }
 
     /** 已更新。 */
     public static RefreshResult updated(int httpCode, int newEpisodes, int updatedEpisodes,
                                         int missingEpisodes, int skippedItems) {
+        return updated(httpCode, newEpisodes, updatedEpisodes, missingEpisodes, skippedItems, null);
+    }
+
+    /** 已更新，并记录故障转移切换到的备用源地址。 */
+    public static RefreshResult updated(int httpCode, int newEpisodes, int updatedEpisodes,
+                                        int missingEpisodes, int skippedItems,
+                                        String switchedSourceUrl) {
         return new RefreshResult(Status.UPDATED, httpCode, newEpisodes, updatedEpisodes,
-                missingEpisodes, skippedItems, null);
+                missingEpisodes, skippedItems, null, switchedSourceUrl);
     }
 
     /** 内容未变化。 */
     public static RefreshResult notModified(int httpCode) {
-        return new RefreshResult(Status.NOT_MODIFIED, httpCode, 0, 0, 0, 0, null);
+        return new RefreshResult(Status.NOT_MODIFIED, httpCode, 0, 0, 0, 0, null, null);
     }
 
     /** 刷新失败。 */
     public static RefreshResult failed(String message, int httpCode) {
-        return new RefreshResult(Status.FAILED, httpCode, 0, 0, 0, 0, message);
+        return new RefreshResult(Status.FAILED, httpCode, 0, 0, 0, 0, message, null);
     }
 
     public Status getStatus() {
@@ -98,5 +108,10 @@ public final class RefreshResult {
     /** 可直接展示给用户的错误信息。 */
     public String getMessage() {
         return message;
+    }
+
+    /** 本次刷新是否切换到了备用源（返回新生效的源地址）。 */
+    public String getSwitchedSourceUrl() {
+        return switchedSourceUrl;
     }
 }

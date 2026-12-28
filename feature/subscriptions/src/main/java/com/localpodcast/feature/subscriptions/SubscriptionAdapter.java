@@ -30,6 +30,9 @@ public class SubscriptionAdapter extends ListAdapter<SubscriptionItemUi, Subscri
         /** 刷新单个订阅。 */
         void onRefreshClicked(SubscriptionItemUi item);
 
+        /** 管理订阅源。 */
+        void onManageSourcesClicked(SubscriptionItemUi item);
+
         /** 取消订阅。 */
         void onRemoveClicked(SubscriptionItemUi item);
     }
@@ -52,6 +55,8 @@ public class SubscriptionAdapter extends ListAdapter<SubscriptionItemUi, Subscri
                         && equalsOrNull(oldItem.getImageUrl(), newItem.getImageUrl())
                         && equalsOrNull(oldItem.getLatestEpisodeAt(), newItem.getLatestEpisodeAt())
                         && equalsOrNull(oldItem.getLastError(), newItem.getLastError())
+                        && equalsOrNull(oldItem.getLastErrorType(), newItem.getLastErrorType())
+                        && oldItem.getConsecutiveFailures() == newItem.getConsecutiveFailures()
                         && equalsOrNull(oldItem.getLastSuccessAt(), newItem.getLastSuccessAt());
             }
         });
@@ -91,6 +96,15 @@ public class SubscriptionAdapter extends ListAdapter<SubscriptionItemUi, Subscri
                     ? item.getUnreadCount() + " 集未听"
                     : binding.getRoot().getContext().getString(R.string.feature_subscriptions_all_caught_up));
             binding.updated.setText(formatUpdated(item));
+            if (item.getConsecutiveFailures() > 0 || item.getLastError() != null
+                    && !item.getLastError().isEmpty()) {
+                binding.healthText.setVisibility(View.VISIBLE);
+                String label = item.getHealthLabel();
+                String category = categoryLabel(item.getLastErrorType());
+                binding.healthText.setText(category.isEmpty() ? label : label + " · " + category);
+            } else {
+                binding.healthText.setVisibility(View.GONE);
+            }
             if (item.getLastError() == null || item.getLastError().isEmpty()) {
                 binding.errorText.setVisibility(View.GONE);
             } else {
@@ -103,8 +117,21 @@ public class SubscriptionAdapter extends ListAdapter<SubscriptionItemUi, Subscri
                     .error(R.drawable.ic_feed_placeholder)
                     .into(binding.cover);
             binding.refreshButton.setOnClickListener(view -> listener.onRefreshClicked(item));
+            binding.sourcesButton.setOnClickListener(view -> listener.onManageSourcesClicked(item));
             binding.removeButton.setOnClickListener(view -> listener.onRemoveClicked(item));
             binding.getRoot().setOnClickListener(view -> listener.onFeedClicked(item));
+        }
+
+        private String categoryLabel(String errorType) {
+            if (errorType == null || errorType.isEmpty()) {
+                return "";
+            }
+            try {
+                return com.localpodcast.core.model.FeedHealth.label(
+                        com.localpodcast.core.model.FeedHealth.ErrorCategory.valueOf(errorType));
+            } catch (IllegalArgumentException e) {
+                return "";
+            }
         }
 
         private String formatUpdated(SubscriptionItemUi item) {

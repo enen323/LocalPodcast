@@ -65,4 +65,31 @@ public class SettingsRepositoryTest {
 
         assertEquals(RefreshInterval.EVERY_24_HOURS, repository.getRefreshInterval());
     }
+
+    @Test
+    public void discoverIsEnabledWithDefaultDirectoryByDefault() {
+        assertEquals(true, repository.isDiscoverEnabled());
+        assertEquals("https://itunes.apple.com/", repository.getDirectoryBaseUrl());
+        assertEquals("us", repository.getDirectoryCountry());
+    }
+
+    @Test
+    public void discoverCanBeDisabledAndDirectoryConfigured() {
+        repository.setDiscoverEnabled(false);
+        repository.setDirectoryBaseUrl("https://directory.example.com/api/");
+        repository.setDirectoryCountry("cn");
+
+        assertEquals(false, repository.isDiscoverEnabled());
+        assertEquals("https://directory.example.com/api/", repository.getDirectoryBaseUrl());
+        assertEquals("cn", repository.getDirectoryCountry());
+    }
+
+    @Test
+    public void invalidDiscoverSettingsFallBackToDefaults() {
+        repository.setDirectoryBaseUrl("not-a-url");
+        repository.setDirectoryCountry("invalid");
+
+        assertEquals("https://itunes.apple.com/", repository.getDirectoryBaseUrl());
+        assertEquals("us", repository.getDirectoryCountry());
+    }
 }

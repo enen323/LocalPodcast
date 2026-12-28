@@ -43,17 +43,39 @@ public interface FeedDao {
     @Query("UPDATE feeds SET title = :title, site_url = :siteUrl, description = :description,"
             + " image_url = :imageUrl, author = :author, etag = :etag, last_modified = :lastModified,"
             + " last_fetched_at = :timestamp, last_success_at = :timestamp, last_error = NULL,"
+            + " consecutive_failures = 0, last_error_type = NULL, last_health_check_at = :timestamp,"
             + " updated_at = :timestamp WHERE id = :feedId")
     void updateMetadata(long feedId, String title, String siteUrl, String description, String imageUrl,
                         String author, String etag, String lastModified, long timestamp);
 
     @Query("UPDATE feeds SET last_success_at = :timestamp, last_fetched_at = :timestamp,"
-            + " last_error = NULL, updated_at = :timestamp WHERE id = :feedId")
+            + " last_error = NULL, consecutive_failures = 0, last_error_type = NULL,"
+            + " last_health_check_at = :timestamp, updated_at = :timestamp WHERE id = :feedId")
     void markSuccess(long feedId, long timestamp);
 
     @Query("UPDATE feeds SET last_error = :error, last_fetched_at = :timestamp,"
             + " updated_at = :timestamp WHERE id = :feedId")
     void markFailure(long feedId, String error, long timestamp);
+
+    /** 记录失败并递增连续失败次数，写入错误类型与健康检查时间。 */
+    @Query("UPDATE feeds SET last_error = :error, last_error_type = :errorType,"
+            + " consecutive_failures = consecutive_failures + 1, last_health_check_at = :timestamp,"
+            + " last_fetched_at = :timestamp, updated_at = :timestamp WHERE id = :feedId")
+    void markFailureWithHealth(long feedId, String error, String errorType, long timestamp);
+
+    /** 切换当前生效主源地址与条件请求头。 */
+    @Query("UPDATE feeds SET url = :url, etag = :etag, last_modified = :lastModified,"
+            + " last_error = NULL, consecutive_failures = 0, last_error_type = NULL,"
+            + " updated_at = :timestamp WHERE id = :feedId")
+    void updatePrimaryUrl(long feedId, String url, String etag, String lastModified, long timestamp);
+
+    /** 设置每播客的更新通知开关。 */
+    @Query("UPDATE feeds SET notify_enabled = :enabled, updated_at = :timestamp WHERE id = :feedId")
+    void updateNotifyEnabled(long feedId, boolean enabled, long timestamp);
+
+    /** 开启了更新通知的订阅。 */
+    @Query("SELECT * FROM feeds WHERE notify_enabled = 1 ORDER BY id ASC")
+    List<FeedEntity> getNotifyEnabled();
 
     @Query("UPDATE feeds SET keep_updated = :keep_updated, updated_at = :timestamp WHERE id = :feedId")
     void updateKeepUpdated(long feedId, boolean keep_updated, long timestamp);
@@ -90,14 +112,37 @@ public interface FeedDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     void insertCategory(FeedCategoryEntity category);
 
-    @Query("DELETE FROM feed_categories WHERE feed_id = :feedId")
-    void deleteCategories(long feedId);
+    /** 仅删除指定来源的分类，刷新时不覆盖用户自定义分类。 */
+    @Query("DELETE FROM feed_categories WHERE feed_id = :feedId AND origin = :origin")
+    void deleteCategoriesByOrigin(long feedId, String origin);
+
+    /** 写入用户分类；同名分类合并为一行并标记为 USER，避免刷新时被清除。 */
+    @Query("INSERT OR REPLACE INTO feed_categories (feed_id, category, origin)"
+            + " VALUES (:feedId, :category, 'USER')")
+    void upsertUserCategory(long feedId, String category);
+
+    /** 删除指定订阅的用户分类标记（供增量重写使用）。 */
+    @Query("DELETE FROM feed_categories WHERE feed_id = :feedId AND origin = 'USER'")
+    void deleteUserCategoriesByNameAll(long feedId);
+
+    /** 删除指定名称的用户分类标记（源分类不受影响）。 */
+    @Query("DELETE FROM feed_categories WHERE category = :name AND origin = 'USER'")
+    void deleteUserCategoriesByName(String name);
+
+    /** 重命名用户分类时先合并到新名称（冲突时保留既有行）。 */
+    @Query("INSERT OR IGNORE INTO feed_categories (feed_id, category, origin)"
+            + " SELECT feed_id, :newName, 'USER' FROM feed_categories"
+            + " WHERE category = :oldName AND origin = 'USER'")
+    void mergeUserCategoryOnRename(String oldName, String newName);
 
     @Query("SELECT * FROM feed_categories ORDER BY feed_id ASC, category ASC")
     LiveData<List<FeedCategoryEntity>> observeAllCategories();
 
     @Query("SELECT category FROM feed_categories WHERE feed_id = :feedId ORDER BY category ASC")
     List<String> getCategories(long feedId);
+
+    @Query("SELECT * FROM feed_categories WHERE feed_id = :feedId ORDER BY category ASC")
+    List<FeedCategoryEntity> getCategoriesWithOrigin(long feedId);
 
     @Query("SELECT c.category AS category, COUNT(DISTINCT c.feed_id) AS feedCount"
             + " FROM feed_categories c GROUP BY c.category ORDER BY c.category ASC")

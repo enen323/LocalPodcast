@@ -334,6 +334,49 @@ public class SubscriptionRepositoryTest {
         assertNull(database.playbackProgressDao().findByEpisode(episode.id));
     }
 
+    // ------------------------------------------------------------ 健康检查与通知开关
+
+    @Test
+    public void consecutiveFailuresEscalateToBrokenAndSuccessResetsHealth() {
+        server.enqueue(new MockResponse().setResponseCode(200).setBody(rss("ep-1", "第一期")));
+        repository.subscribe(feedUrl);
+        long feedId = database.feedDao().findByUrl(feedUrl).id;
+
+        for (int i = 1; i <= 3; i++) {
+            server.enqueue(new MockResponse().setResponseCode(500));
+            repository.refreshFeed(feedId);
+            FeedEntity feed = database.feedDao().findById(feedId);
+            assertEquals(i, feed.consecutiveFailures);
+            assertEquals("SERVER_ERROR", feed.lastErrorType);
+        }
+        assertEquals(com.localpodcast.core.model.FeedHealth.Status.BROKEN,
+                com.localpodcast.core.model.FeedHealth.statusOf(
+                        database.feedDao().findById(feedId).consecutiveFailures));
+
+        server.enqueue(new MockResponse().setResponseCode(304));
+        assertTrue(repository.refreshFeed(feedId).isNotModified());
+        FeedEntity recovered = database.feedDao().findById(feedId);
+        assertEquals(0, recovered.consecutiveFailures);
+        assertNull(recovered.lastErrorType);
+        assertNotNull(recovered.lastHealthCheckAt);
+    }
+
+    @Test
+    public void parseFailureIsRecordedAsMalformedAndNotifyEnabledIsPersisted() {
+        server.enqueue(new MockResponse().setResponseCode(200).setBody(rss("ep-1", "第一期")));
+        repository.subscribe(feedUrl);
+        long feedId = database.feedDao().findByUrl(feedUrl).id;
+
+        repository.setNotifyEnabled(feedId, true);
+        assertTrue(database.feedDao().findById(feedId).notifyEnabled);
+        assertEquals(1, database.feedDao().getNotifyEnabled().size());
+
+        server.enqueue(new MockResponse().setResponseCode(200).setBody("<rss><channel><title>损坏"));
+        assertTrue(repository.refreshFeed(feedId).isFailed());
+        assertEquals("MALFORMED", database.feedDao().findById(feedId).lastErrorType);
+        assertEquals(1, database.feedDao().findById(feedId).consecutiveFailures);
+    }
+
     // ------------------------------------------------------------ 分类与刷新范围
 
     @Test

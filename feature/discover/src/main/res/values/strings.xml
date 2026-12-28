@@ -1,0 +1,36 @@
+<resources>
+    <string name="feature_discover_title">发现播客</string>
+    <string name="feature_discover_tab_top">热门</string>
+    <string name="feature_discover_tab_technology">科技</string>
+    <string name="feature_discover_tab_news">新闻</string>
+    <string name="feature_discover_tab_comedy">喜剧</string>
+    <string name="feature_discover_tab_business">商业</string>
+    <string name="feature_discover_tab_education">教育</string>
+    <string name="feature_discover_tab_health">健康</string>
+    <string name="feature_discover_tab_sports">体育</string>
+    <string name="feature_discover_tab_arts">艺术</string>
+    <string name="feature_discover_tab_science">科学</string>
+    <string name="feature_discover_tab_history">历史</string>
+    <string name="feature_discover_tab_music">音乐</string>
+    <string name="feature_discover_subscribe">订阅</string>
+    <string name="feature_discover_subscribed">已订阅</string>
+    <string name="feature_discover_cover">节目封面</string>
+    <string name="feature_discover_retry">重试</string>
+    <string name="feature_discover_empty_title">没有找到播客</string>
+    <string name="feature_discover_empty_message">换一个分类或稍后再试。</string>
+    <string name="feature_discover_offline_title">当前离线</string>
+    <string name="feature_discover_offline_message">连接网络后即可浏览播客推荐。</string>
+    <string name="feature_discover_disabled_title">播客发现已关闭</string>
+    <string name="feature_discover_disabled_message">可在设置中重新开启播客发现。</string>
+    <string name="feature_discover_error_title">加载失败</string>
+    <string name="feature_discover_error_message">暂时无法获取推荐内容，请稍后重试。</string>
+    <string name="feature_discover_meta_episodes">%1$d 集</string>
+    <string name="feature_discover_meta_rank">热门 #%1$d</string>
+    <string name="feature_discover_meta_separator"> · </string>
+    <string name="feature_discover_subscribe_success">订阅成功</string>
+    <string name="feature_discover_subscribe_duplicate">该订阅已存在</string>
+    <string name="feature_discover_subscribe_invalid">订阅地址无效</string>
+    <string name="feature_discover_subscribe_failed">订阅失败：%1$s</string>
+    <string name="feature_discover_subscribe_failed_unknown">请稍后重试</string>
+    <string name="feature_discover_subscribe_done">已订阅，可在收件箱查看更新</string>
+</resources>

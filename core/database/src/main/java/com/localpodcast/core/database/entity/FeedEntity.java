@@ -111,4 +111,20 @@ public class FeedEntity {
     /** 最后更新时间。 */
     @ColumnInfo(name = "updated_at")
     public long updatedAt;
+
+    /** 是否接收该订阅的新剧集更新通知（默认关闭）。 */
+    @ColumnInfo(name = "notify_enabled", defaultValue = "0")
+    public boolean notifyEnabled;
+
+    /** 连续刷新失败次数；成功清零。 */
+    @ColumnInfo(name = "consecutive_failures", defaultValue = "0")
+    public int consecutiveFailures;
+
+    /** 上次失败的错误类型（ErrorType 名称）。 */
+    @ColumnInfo(name = "last_error_type")
+    public String lastErrorType;
+
+    /** 上次健康检查时间。 */
+    @ColumnInfo(name = "last_health_check_at")
+    public Long lastHealthCheckAt;
 }

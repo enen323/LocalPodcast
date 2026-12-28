@@ -31,6 +31,7 @@ include ':core:knowledge'
 
 // :feature:* —— 功能页面层（模块之间不互相依赖，跨页面导航由 :app 协调）
 include ':feature:subscriptions'
+include ':feature:discover'
 include ':feature:episodes'
 include ':feature:player'
 include ':feature:downloads'

@@ -10,6 +10,7 @@ import androidx.work.WorkerParameters;
 import com.localpodcast.core.model.RefreshInterval;
 import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.SettingsRepository;
+import com.localpodcast.core.model.repository.SubscriptionUpdateNotifier;
 
 import dagger.assisted.Assisted;
 import dagger.assisted.AssistedInject;
@@ -25,15 +26,18 @@ public class FeedUpdateWorker extends Worker {
 
     private final FeedRepository feedRepository;
     private final SettingsRepository settingsRepository;
+    private final SubscriptionUpdateNotifier subscriptionUpdateNotifier;
 
     @AssistedInject
     public FeedUpdateWorker(@Assisted @NonNull Context appContext,
                             @Assisted @NonNull WorkerParameters workerParams,
                             FeedRepository feedRepository,
-                            SettingsRepository settingsRepository) {
+                            SettingsRepository settingsRepository,
+                            SubscriptionUpdateNotifier subscriptionUpdateNotifier) {
         super(appContext, workerParams);
         this.feedRepository = feedRepository;
         this.settingsRepository = settingsRepository;
+        this.subscriptionUpdateNotifier = subscriptionUpdateNotifier;
     }
 
     @NonNull
@@ -46,6 +50,9 @@ public class FeedUpdateWorker extends Worker {
         }
         try {
             feedRepository.refreshAll();
+            if (subscriptionUpdateNotifier != null) {
+                subscriptionUpdateNotifier.notifySubscriptionUpdates();
+            }
         } catch (RuntimeException e) {
             // 单个订阅失败不应中断其它订阅，错误由订阅仓库记录到 lastError
             return Result.success();

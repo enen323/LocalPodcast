@@ -20,6 +20,9 @@ public final class SubscriptionItemUi {
     private final Long latestEpisodeAt;
     private final Long lastSuccessAt;
     private final String lastError;
+    private final String lastErrorType;
+    private final int consecutiveFailures;
+    private final Long lastHealthCheckAt;
     private final List<String> categories;
 
     public SubscriptionItemUi(Feed feed, int unreadCount, Long latestEpisodeAt) {
@@ -31,6 +34,9 @@ public final class SubscriptionItemUi {
         this.latestEpisodeAt = latestEpisodeAt;
         this.lastSuccessAt = feed.lastSuccessAt;
         this.lastError = feed.lastError;
+        this.lastErrorType = feed.lastErrorType;
+        this.consecutiveFailures = feed.consecutiveFailures;
+        this.lastHealthCheckAt = feed.lastHealthCheckAt;
         this.categories = Collections.unmodifiableList(new ArrayList<>(feed.categories));
     }
 
@@ -74,6 +80,35 @@ public final class SubscriptionItemUi {
     /** 上次刷新失败的原因，没有错误时为 null。 */
     public String getLastError() {
         return lastError;
+    }
+
+    /** 上次失败的错误类别名称，没有错误时为 null。 */
+    public String getLastErrorType() {
+        return lastErrorType;
+    }
+
+    /** 连续失败次数。 */
+    public int getConsecutiveFailures() {
+        return consecutiveFailures;
+    }
+
+    /** 上次健康检查时间。 */
+    public Long getLastHealthCheckAt() {
+        return lastHealthCheckAt;
+    }
+
+    /** 健康状态标签（正常 / 异常 N 次 / 已失效）。 */
+    public String getHealthLabel() {
+        com.localpodcast.core.model.FeedHealth.Status status =
+                com.localpodcast.core.model.FeedHealth.statusOf(consecutiveFailures);
+        switch (status) {
+            case BROKEN:
+                return "源状态：已失效（连续失败 " + consecutiveFailures + " 次）";
+            case DEGRADED:
+                return "源状态：异常 " + consecutiveFailures + " 次";
+            default:
+                return "源状态：正常";
+        }
     }
 
     /** 是否有未听剧集。 */

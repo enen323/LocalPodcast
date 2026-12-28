@@ -8,21 +8,27 @@ import com.localpodcast.core.database.AppDatabase;
 import com.localpodcast.core.database.repository.DataStoreSettingsRepository;
 import com.localpodcast.core.database.repository.DownloadRepositoryImpl;
 import com.localpodcast.core.database.repository.EpisodeRepositoryImpl;
+import com.localpodcast.core.database.repository.FeedSourceRepositoryImpl;
+import com.localpodcast.core.database.repository.InboxRepositoryImpl;
 import com.localpodcast.core.database.repository.OpmlRepositoryImpl;
 import com.localpodcast.core.database.repository.PlaybackProgressRepositoryImpl;
 import com.localpodcast.core.database.repository.PlaybackQueueRepositoryImpl;
 import com.localpodcast.core.database.repository.StatsRepositoryImpl;
 import com.localpodcast.core.database.repository.SubscriptionRepository;
+import com.localpodcast.core.model.repository.DiscoverSettingsRepository;
 import com.localpodcast.core.model.repository.DownloadRepository;
 import com.localpodcast.core.model.repository.DownloadSettingsRepository;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
+import com.localpodcast.core.model.repository.FeedSourceRepository;
+import com.localpodcast.core.model.repository.InboxRepository;
 import com.localpodcast.core.model.repository.OpmlRepository;
 import com.localpodcast.core.model.repository.PlaybackProgressRepository;
 import com.localpodcast.core.model.repository.PlaybackQueueRepository;
 import com.localpodcast.core.model.repository.PlaybackSettingsRepository;
 import com.localpodcast.core.model.repository.SettingsRepository;
 import com.localpodcast.core.model.repository.StatsRepository;
+import com.localpodcast.core.model.repository.SubscriptionNotificationSettingsRepository;
 import com.localpodcast.core.network.FeedHttpClient;
 import com.localpodcast.core.parser.FeedParser;
 
@@ -73,6 +79,23 @@ public final class RepositoryModule {
         return new EpisodeRepositoryImpl(database, writeQueue, clock);
     }
 
+    @Provides
+    @Singleton
+    public static InboxRepository provideInboxRepository(AppDatabase database, WriteQueue writeQueue,
+                                                         Clock clock) {
+        return new InboxRepositoryImpl(database, writeQueue, clock);
+    }
+
+    @Provides
+    @Singleton
+    public static FeedSourceRepository provideFeedSourceRepository(AppDatabase database,
+                                                                   FeedHttpClient httpClient,
+                                                                   FeedParser parser,
+                                                                   WriteQueue writeQueue,
+                                                                   Clock clock) {
+        return new FeedSourceRepositoryImpl(database, httpClient, parser, writeQueue, clock);
+    }
+
     /** 下载任务仓库：下载状态、进度与配额统计的唯一事实来源。 */
     @Provides
     @Singleton
@@ -119,6 +142,20 @@ public final class RepositoryModule {
     @Provides
     @Singleton
     public static PlaybackSettingsRepository providePlaybackSettingsRepository(
+            DataStore<Preferences> dataStore) {
+        return new DataStoreSettingsRepository(dataStore);
+    }
+
+    @Provides
+    @Singleton
+    public static SubscriptionNotificationSettingsRepository provideSubscriptionNotificationSettingsRepository(
+            DataStore<Preferences> dataStore) {
+        return new DataStoreSettingsRepository(dataStore);
+    }
+
+    @Provides
+    @Singleton
+    public static DiscoverSettingsRepository provideDiscoverSettingsRepository(
             DataStore<Preferences> dataStore) {
         return new DataStoreSettingsRepository(dataStore);
     }

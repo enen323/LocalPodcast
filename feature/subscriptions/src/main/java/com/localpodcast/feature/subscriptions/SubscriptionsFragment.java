@@ -9,6 +9,9 @@ import android.view.MenuInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -45,6 +48,8 @@ public class SubscriptionsFragment extends Fragment implements SubscriptionAdapt
     private SubscriptionAdapter adapter;
     private ActivityResultLauncher<String[]> importLauncher;
     private String renderedCategorySignature = "";
+    private Menu optionsMenu;
+    private boolean discoverAvailable;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -97,11 +102,20 @@ public class SubscriptionsFragment extends Fragment implements SubscriptionAdapt
             @Override
             public void onCreateMenu(@NonNull Menu menu, @NonNull MenuInflater inflater) {
                 inflater.inflate(R.menu.subscriptions_menu, menu);
+                optionsMenu = menu;
+                updateDiscoverMenuItem();
             }
 
             @Override
             public boolean onMenuItemSelected(@NonNull MenuItem menuItem) {
                 int id = menuItem.getItemId();
+                if (id == R.id.action_discover) {
+                    AppNavigator navigator = getNavigator();
+                    if (navigator != null) {
+                        navigator.openDiscover();
+                    }
+                    return true;
+                }
                 if (id == R.id.action_refresh_all) {
                     viewModel.refreshAll();
                     return true;
@@ -114,14 +128,27 @@ public class SubscriptionsFragment extends Fragment implements SubscriptionAdapt
                     viewModel.exportOpml();
                     return true;
                 }
+                if (id == R.id.action_manage_categories) {
+                    showManageCategoriesDialog();
+                    return true;
+                }
                 return false;
             }
         }, getViewLifecycleOwner(), Lifecycle.State.RESUMED);
     }
 
     @Override
+    public void onResume() {
+        super.onResume();
+        if (viewModel != null) {
+            viewModel.refreshDiscoverAvailability();
+        }
+    }
+
+    @Override
     public void onDestroyView() {
         binding = null;
+        optionsMenu = null;
         super.onDestroyView();
     }
 
@@ -141,6 +168,11 @@ public class SubscriptionsFragment extends Fragment implements SubscriptionAdapt
     }
 
     @Override
+    public void onManageSourcesClicked(SubscriptionItemUi item) {
+        onFeedClicked(item);
+    }
+
+    @Override
     public void onRemoveClicked(SubscriptionItemUi item) {
         new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.feature_subscriptions_unsubscribe_title)
@@ -157,6 +189,8 @@ public class SubscriptionsFragment extends Fragment implements SubscriptionAdapt
         if (binding == null || state == null) {
             return;
         }
+        discoverAvailable = state.isDiscoverAvailable();
+        updateDiscoverMenuItem();
         binding.swipeRefresh.setRefreshing(state.isRefreshing());
         List<SubscriptionItemUi> items = new ArrayList<>();
         for (FeedSummary summary : state.getVisibleFeeds()) {
@@ -237,6 +271,97 @@ public class SubscriptionsFragment extends Fragment implements SubscriptionAdapt
         dialog.show();
     }
 
+    /** 分类管理：新建、排序、重命名与删除自定义分类（源分类不受影响）。 */
+    private void showManageCategoriesDialog() {
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.VERTICAL);
+        int padding = (int) (24 * getResources().getDisplayMetrics().density);
+        container.setPadding(padding, 0, padding, 0);
+
+        TextInputEditText input = new TextInputEditText(requireContext());
+        input.setHint(R.string.feature_categories_name_hint);
+        container.addView(input);
+
+        Button addButton = new Button(requireContext());
+        addButton.setText(R.string.feature_categories_create);
+        container.addView(addButton);
+
+        LinearLayout rows = new LinearLayout(requireContext());
+        rows.setOrientation(LinearLayout.VERTICAL);
+        container.addView(rows);
+
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.feature_categories_manage)
+                .setView(container)
+                .setNegativeButton(R.string.feature_categories_close, null)
+                .create();
+        dialog.setOnDismissListener(d ->
+                viewModel.observeCustomCategories().removeObservers(getViewLifecycleOwner()));
+        addButton.setOnClickListener(v -> {
+            String name = input.getText() == null ? "" : input.getText().toString().trim();
+            if (!name.isEmpty()) {
+                viewModel.createCustomCategory(name);
+                input.setText("");
+            }
+        });
+        viewModel.observeCustomCategories().observe(getViewLifecycleOwner(),
+                names -> renderCategoryRows(rows, names == null ? new ArrayList<>() : names));
+        dialog.show();
+    }
+
+    private void renderCategoryRows(LinearLayout rows, List<String> names) {
+        rows.removeAllViews();
+        if (names.isEmpty()) {
+            TextView empty = new TextView(requireContext());
+            empty.setText(R.string.feature_categories_empty);
+            empty.setPadding(0, 16, 0, 16);
+            rows.addView(empty);
+            return;
+        }
+        for (int i = 0; i < names.size(); i++) {
+            String name = names.get(i);
+            LinearLayout row = new LinearLayout(requireContext());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            TextView label = new TextView(requireContext());
+            label.setText(name);
+            label.setLayoutParams(new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(label);
+            row.addView(smallButton(R.string.feature_categories_move_up,
+                    v -> viewModel.moveCustomCategory(name, -1)));
+            row.addView(smallButton(R.string.feature_categories_move_down,
+                    v -> viewModel.moveCustomCategory(name, 1)));
+            row.addView(smallButton(R.string.feature_categories_rename,
+                    v -> showRenameCategoryDialog(name)));
+            row.addView(smallButton(R.string.feature_categories_delete,
+                    v -> viewModel.deleteCustomCategory(name)));
+            rows.addView(row);
+        }
+    }
+
+    private Button smallButton(int textRes, View.OnClickListener listener) {
+        Button button = new Button(requireContext());
+        button.setText(textRes);
+        button.setMinWidth(0);
+        button.setPadding(8, 0, 8, 0);
+        button.setOnClickListener(listener);
+        return button;
+    }
+
+    private void showRenameCategoryDialog(String oldName) {
+        TextInputEditText input = new TextInputEditText(requireContext());
+        input.setText(oldName);
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.feature_categories_rename)
+                .setView(input)
+                .setNegativeButton(R.string.feature_subscriptions_cancel, null)
+                .setPositiveButton(R.string.feature_subscriptions_confirm,
+                        (dialog, which) -> viewModel.renameCustomCategory(
+                                oldName, input.getText() == null ? "" : input.getText().toString()))
+                .show();
+    }
+
     private void launchImport() {
         importLauncher.launch(new String[]{"text/xml", "application/xml", "text/x-opml", "*/*"});
     }
@@ -253,6 +378,17 @@ public class SubscriptionsFragment extends Fragment implements SubscriptionAdapt
         } catch (RuntimeException e) {
             Snackbar.make(binding.getRoot(), R.string.feature_subscriptions_opml_export_failed,
                     Snackbar.LENGTH_LONG).show();
+        }
+    }
+
+    /** 离线或关闭发现时隐藏入口菜单项。 */
+    private void updateDiscoverMenuItem() {
+        if (optionsMenu == null) {
+            return;
+        }
+        MenuItem item = optionsMenu.findItem(R.id.action_discover);
+        if (item != null) {
+            item.setVisible(discoverAvailable);
         }
     }
 

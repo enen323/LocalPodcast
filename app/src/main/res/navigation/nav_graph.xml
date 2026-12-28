@@ -11,6 +11,16 @@
         android:label="@string/nav_subscriptions" />
 
     <fragment
+        android:id="@+id/inboxFragment"
+        android:name="com.localpodcast.feature.subscriptions.InboxFragment"
+        android:label="@string/nav_inbox" />
+
+    <fragment
+        android:id="@+id/discoverFragment"
+        android:name="com.localpodcast.feature.discover.DiscoverFragment"
+        android:label="@string/nav_discover" />
+
+    <fragment
         android:id="@+id/episodesFragment"
         android:name="com.localpodcast.feature.episodes.EpisodesFragment"
         android:label="@string/nav_episodes" />

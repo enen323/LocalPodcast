@@ -7,6 +7,11 @@
         android:title="@string/nav_subscriptions" />
 
     <item
+        android:id="@+id/inboxFragment"
+        android:icon="@drawable/ic_nav_inbox"
+        android:title="@string/nav_inbox" />
+
+    <item
         android:id="@+id/episodesFragment"
         android:icon="@drawable/ic_nav_episodes"
         android:title="@string/nav_episodes" />

@@ -9,7 +9,9 @@ import com.localpodcast.core.common.event.Event;
 import com.localpodcast.core.common.time.Clock;
 import com.localpodcast.core.model.DownloadSettings;
 import com.localpodcast.core.model.repository.DownloadService;
+import com.localpodcast.core.model.repository.DiscoverSettingsRepository;
 import com.localpodcast.core.model.repository.DownloadSettingsRepository;
+import com.localpodcast.core.model.repository.SubscriptionNotificationSettingsRepository;
 
 import javax.inject.Inject;
 
@@ -32,6 +34,8 @@ public class SettingsViewModel extends ViewModel {
     };
 
     private final DownloadSettingsRepository settingsRepository;
+    private final SubscriptionNotificationSettingsRepository notificationSettings;
+    private final DiscoverSettingsRepository discoverSettings;
     private final DownloadService downloadService;
     private final TaskRunner taskRunner;
     private final Clock clock;
@@ -43,8 +47,12 @@ public class SettingsViewModel extends ViewModel {
 
     @Inject
     public SettingsViewModel(DownloadSettingsRepository settingsRepository,
+                              SubscriptionNotificationSettingsRepository notificationSettings,
+                              DiscoverSettingsRepository discoverSettings,
                               DownloadService downloadService, TaskRunner taskRunner, Clock clock) {
         this.settingsRepository = settingsRepository;
+        this.notificationSettings = notificationSettings;
+        this.discoverSettings = discoverSettings;
         this.downloadService = downloadService;
         this.taskRunner = taskRunner;
         this.clock = clock;
@@ -78,7 +86,10 @@ public class SettingsViewModel extends ViewModel {
                     settingsRepository.isAutoCleanupEnabled(),
                     settingsRepository.getAutoCleanupKeepUnplayed(),
                     settingsRepository.getAutoCleanupDeleteAfterDays(),
-                    settingsRepository.isAutoDownloadWifiOnly()));
+                    settingsRepository.isAutoDownloadWifiOnly(),
+                    notificationSettings.isSubscriptionNotificationsEnabled(),
+                    discoverSettings.isDiscoverEnabled(),
+                    discoverSettings.getDirectoryBaseUrl()));
         });
     }
 
@@ -120,6 +131,38 @@ public class SettingsViewModel extends ViewModel {
     public void setAutoDownloadWifiOnly(boolean wifiOnly) {
         taskRunner.execute(() -> {
             settingsRepository.setAutoDownloadWifiOnly(wifiOnly);
+            reload();
+        });
+    }
+
+    /** 设置是否开启订阅更新通知（全局）。 */
+    public void setSubscriptionNotificationsEnabled(boolean enabled) {
+        taskRunner.execute(() -> {
+            notificationSettings.setSubscriptionNotificationsEnabled(enabled);
+            reload();
+        });
+    }
+
+    /** 设置是否开启播客发现入口。 */
+    public void setDiscoverEnabled(boolean enabled) {
+        taskRunner.execute(() -> {
+            discoverSettings.setDiscoverEnabled(enabled);
+            messages.postValue(new Event<>(enabled ? "已开启播客发现" : "已关闭播客发现"));
+            reload();
+        });
+    }
+
+    /** 设置播客目录源地址；仅接受 http/https 地址。 */
+    public void setDirectoryBaseUrl(String baseUrl) {
+        String trimmed = baseUrl == null ? "" : baseUrl.trim();
+        String lower = trimmed.toLowerCase(java.util.Locale.ROOT);
+        if (!(lower.startsWith("http://") || lower.startsWith("https://")) || trimmed.length() <= 8) {
+            messages.postValue(new Event<>("目录源地址需以 http/https 开头"));
+            return;
+        }
+        taskRunner.execute(() -> {
+            discoverSettings.setDirectoryBaseUrl(trimmed);
+            messages.postValue(new Event<>("目录源地址已更新"));
             reload();
         });
     }

@@ -46,6 +46,10 @@ public final class DomainMappers {
         feed.volumeBoostOverride = entity.volumeBoostOverride;
         feed.subscribedAt = entity.subscribedAt;
         feed.updatedAt = entity.updatedAt;
+        feed.notifyEnabled = entity.notifyEnabled;
+        feed.consecutiveFailures = entity.consecutiveFailures;
+        feed.lastErrorType = entity.lastErrorType;
+        feed.lastHealthCheckAt = entity.lastHealthCheckAt;
         if (categories != null) {
             feed.categories.addAll(categories);
         }

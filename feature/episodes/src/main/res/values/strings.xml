@@ -61,4 +61,25 @@
     <string name="feature_episodes_download_cancel">取消下载</string>
     <string name="feature_episodes_download_retry">重试</string>
     <string name="feature_episodes_download_delete">删除下载</string>
+    <string name="feature_episodes_edit_categories">分类标签</string>
+    <string name="feature_episodes_category_source_feed">来自订阅源</string>
+    <string name="feature_episodes_category_source_user">自定义</string>
+    <string name="feature_episodes_new_category_hint">新建分类名称</string>
+    <string name="feature_episodes_notify_enabled">接收该订阅的新节目通知</string>
+    <string name="feature_episodes_health_label">源状态</string>
+    <string name="feature_episodes_health_healthy">正常</string>
+    <string name="feature_episodes_health_degraded">连续失败 %1$d 次</string>
+    <string name="feature_episodes_health_broken">已失效</string>
+    <string name="feature_episodes_manage_sources">订阅源管理</string>
+    <string name="feature_episodes_retry_now">立即重试</string>
+    <string name="feature_episodes_last_success">上次成功：%1$s</string>
+    <string name="feature_episodes_source_url_hint">备用 RSS 地址（http/https）</string>
+    <string name="feature_episodes_add_source">添加备用源</string>
+    <string name="feature_episodes_test_source">测试连通性</string>
+    <string name="feature_episodes_remove_source">删除</string>
+    <string name="feature_episodes_source_primary">主源</string>
+    <string name="feature_episodes_source_standby">备用源</string>
+    <string name="feature_episodes_source_broken">失效</string>
+    <string name="feature_episodes_close">关闭</string>
+    <string name="feature_episodes_set_primary">设为主源</string>
 </resources>

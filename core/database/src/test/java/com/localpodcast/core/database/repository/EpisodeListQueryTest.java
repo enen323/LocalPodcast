@@ -159,6 +159,46 @@ public class EpisodeListQueryTest {
     }
 
     @Test
+    public void searchMatchesAuthorAndFeedDescription() throws Exception {
+        FeedEntity first = database.feedDao().findById(feedId);
+        first.author = "知名主播张三";
+        first.description = "专注深度访谈的播客";
+        database.feedDao().update(first);
+        FeedEntity second = database.feedDao().findById(otherFeedId);
+        second.author = "另一位主播";
+        second.description = "生活随笔";
+        database.feedDao().update(second);
+        insertEpisode(feedId, "示例一", 1_000L);
+        insertEpisode(feedId, "示例二", 2_000L);
+        insertEpisode(otherFeedId, "示例三", 3_000L);
+
+        EpisodeQuery byAuthor = query(0, 20, 0).withKeyword("张三");
+        List<EpisodeItem> authorItems = LiveDataTestSupport.awaitValue(
+                repository.observeEpisodeItems(byAuthor));
+        assertEquals(2, authorItems.size());
+        assertEquals(Integer.valueOf(2),
+                LiveDataTestSupport.awaitValue(repository.observeEpisodeCount(byAuthor)));
+
+        EpisodeQuery byDescription = query(0, 20, 0).withKeyword("深度访谈");
+        List<EpisodeItem> descriptionItems = LiveDataTestSupport.awaitValue(
+                repository.observeEpisodeItems(byDescription));
+        assertEquals(2, descriptionItems.size());
+        assertEquals(Integer.valueOf(2),
+                LiveDataTestSupport.awaitValue(repository.observeEpisodeCount(byDescription)));
+
+        // 关键词与分类取交集
+        insertCategory(feedId, "科技");
+        assertEquals(2, LiveDataTestSupport.awaitValue(repository.observeEpisodeItems(
+                query(0, 20, 0).withCategory("科技").withKeyword("张三"))).size());
+
+        // 旧搜索接口同样命中主播与订阅简介
+        assertEquals(2, LiveDataTestSupport.awaitValue(
+                repository.search("张三", 20, 0)).size());
+        assertEquals(2, LiveDataTestSupport.awaitValue(
+                repository.search("深度访谈", 20, 0)).size());
+    }
+
+    @Test
     public void unplayedFilterIncludesEpisodesWithoutProgressAndNotCompleted() throws Exception {
         long noProgress = insertEpisode(feedId, "无进度", 1_000L).id;
         long notCompleted = insertEpisode(feedId, "未完成", 2_000L).id;

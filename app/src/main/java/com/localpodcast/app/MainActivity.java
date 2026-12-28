@@ -20,9 +20,11 @@ import androidx.navigation.NavController;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.NavigationUI;
 
+import com.google.android.material.badge.BadgeDrawable;
 import com.localpodcast.app.databinding.ActivityMainBinding;
 import com.localpodcast.core.common.navigation.AppNavigator;
 import com.localpodcast.core.model.PlaybackState;
+import com.localpodcast.core.model.repository.InboxRepository;
 import com.localpodcast.core.playback.PlaybackController;
 import com.localpodcast.core.playback.PlaybackService;
 
@@ -50,13 +52,20 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
     /** 播放位置参数名（毫秒）。 */
     public static final String ARG_POSITION_MS = "positionMs";
 
+    /** 从通知进入时直接打开收件箱。 */
+    public static final String EXTRA_OPEN_INBOX = "openInbox";
+
     @Inject
     PlaybackController playbackController;
+
+    @Inject
+    InboxRepository inboxRepository;
 
     private ActivityMainBinding binding;
     private NavController navController;
     private NotificationPermissionController notificationPermission;
     private Runnable pendingPlaybackAction;
+    private Runnable pendingNotificationAction;
 
     /** 通知权限申请回调：无论授权与否都继续播放。 */
     private final ActivityResultLauncher<String> notificationPermissionLauncher =
@@ -64,10 +73,15 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
                 if (notificationPermission != null) {
                     notificationPermission.onResult(granted);
                 }
-                Runnable pending = pendingPlaybackAction;
+                Runnable playback = pendingPlaybackAction;
                 pendingPlaybackAction = null;
-                if (pending != null) {
-                    pending.run();
+                if (playback != null) {
+                    playback.run();
+                }
+                Runnable notification = pendingNotificationAction;
+                pendingNotificationAction = null;
+                if (notification != null && granted) {
+                    notification.run();
                 }
                 notifyIfNotificationUnavailable();
             });
@@ -93,6 +107,7 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
                         == PackageManager.PERMISSION_GRANTED);
 
         setupMiniPlayer();
+        setupInboxBadge();
 
         // 点击通知回到应用时直接打开播放器页。
         binding.getRoot().post(() -> openPlayerFromIntent(getIntent()));
@@ -111,7 +126,14 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
      * @param intent 启动 Intent
      */
     private void openPlayerFromIntent(Intent intent) {
-        if (intent == null || !intent.getBooleanExtra(PlaybackService.EXTRA_OPEN_PLAYER, false)) {
+        if (intent == null) {
+            return;
+        }
+        if (intent.getBooleanExtra(EXTRA_OPEN_INBOX, false)) {
+            openInbox();
+            return;
+        }
+        if (!intent.getBooleanExtra(PlaybackService.EXTRA_OPEN_PLAYER, false)) {
             return;
         }
         PlaybackState state = playbackController.getState().getValue();
@@ -146,6 +168,20 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
                 return;
             }
             binding.miniPlayer.render(state);
+        });
+    }
+
+    /** 底部导航收件箱角标：观察未读数，超过 99 显示 99+。 */
+    private void setupInboxBadge() {
+        inboxRepository.observeUnreadCount().observe(this, count -> {
+            if (binding == null) {
+                return;
+            }
+            int unread = count == null ? 0 : count;
+            BadgeDrawable badge = binding.bottomNavigation.getOrCreateBadge(R.id.inboxFragment);
+            badge.setVisible(unread > 0);
+            badge.setMaxCharacterCount(3);
+            badge.setNumber(unread);
         });
     }
 
@@ -204,8 +240,18 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
     }
 
     @Override
+    public void openInbox() {
+        navigate(R.id.inboxFragment, null);
+    }
+
+    @Override
     public void openSearch() {
         navigate(R.id.searchFragment, null);
+    }
+
+    @Override
+    public void openDiscover() {
+        navigate(R.id.discoverFragment, null);
     }
 
     @Override
@@ -248,6 +294,20 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
             return;
         }
         action.run();
+        notifyIfNotificationUnavailable();
+    }
+
+    @Override
+    public void requestNotificationPermission(Runnable onReady) {
+        if (notificationPermission != null && notificationPermission.needsPermission()) {
+            notificationPermission.markRequested();
+            pendingNotificationAction = onReady;
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            return;
+        }
+        if (onReady != null && notificationPermission != null && notificationPermission.isGranted()) {
+            onReady.run();
+        }
         notifyIfNotificationUnavailable();
     }
 

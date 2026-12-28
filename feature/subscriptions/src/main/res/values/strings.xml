@@ -2,6 +2,7 @@
 <resources>
     <string name="feature_subscriptions_title">订阅</string>
     <string name="feature_subscriptions_add">添加订阅</string>
+    <string name="feature_subscriptions_discover">发现播客</string>
     <string name="feature_subscriptions_add_title">添加订阅源</string>
     <string name="feature_subscriptions_url_hint">订阅地址（http/https）</string>
     <string name="feature_subscriptions_confirm">添加</string>
@@ -27,4 +28,49 @@
     <string name="feature_subscriptions_opml_exported">已导出 %1$d 个订阅</string>
     <string name="feature_subscriptions_opml_export_failed">导出失败</string>
     <string name="feature_subscriptions_url_empty">订阅地址不能为空</string>
+
+    <string name="feature_inbox_unread_count">未读 %1$d 条</string>
+    <string name="feature_inbox_mark_all_read">全部已读</string>
+    <string name="feature_inbox_archive">标记已读</string>
+    <string name="feature_inbox_archived">已标记为已读</string>
+    <string name="feature_inbox_undo">撤销</string>
+    <string name="feature_inbox_play">播放</string>
+    <string name="feature_inbox_unplayed">未听</string>
+    <string name="feature_inbox_played">已听完</string>
+    <string name="feature_inbox_downloaded">已下载</string>
+    <string name="feature_inbox_downloading">下载中</string>
+    <string name="feature_inbox_queued">排队中</string>
+    <string name="feature_inbox_download_failed">下载失败</string>
+    <string name="feature_inbox_empty_title">暂无新节目</string>
+    <string name="feature_inbox_empty_message">下拉刷新或添加订阅，新更新的剧集会汇总在这里。</string>
+    <string name="feature_inbox_empty_filtered">该分类下暂无新节目</string>
+
+    <string name="feature_categories_manage">分类管理</string>
+    <string name="feature_categories_rename">重命名分类</string>
+    <string name="feature_categories_delete">删除分类</string>
+    <string name="feature_categories_create">新建分类</string>
+    <string name="feature_categories_name_hint">分类名称</string>
+    <string name="feature_categories_edit">分类标签</string>
+    <string name="feature_categories_source_feed">来自订阅源</string>
+    <string name="feature_categories_source_user">自定义</string>
+    <string name="feature_categories_empty">还没有自定义分类</string>
+    <string name="feature_categories_move_up">上移</string>
+    <string name="feature_categories_move_down">下移</string>
+    <string name="feature_categories_close">关闭</string>
+    <string name="feature_categories_exists">该分类已存在</string>
+    <string name="feature_notify_enabled">订阅更新通知</string>
+    <string name="feature_notify_per_feed">接收该订阅的新节目通知</string>
+    <string name="feature_health_label">源状态</string>
+    <string name="feature_health_healthy">正常</string>
+    <string name="feature_health_degraded">异常 %1$d 次</string>
+    <string name="feature_health_broken">已失效</string>
+    <string name="feature_health_retry">立即重试</string>
+    <string name="feature_sources_manage">订阅源管理</string>
+    <string name="feature_sources_add">添加备用源</string>
+    <string name="feature_sources_set_primary">设为主源</string>
+    <string name="feature_sources_remove">删除源</string>
+    <string name="feature_sources_primary">主源</string>
+    <string name="feature_sources_standby">备用源</string>
+    <string name="feature_sources_broken">失效</string>
+    <string name="feature_sources_switched">已切换到备用源</string>
 </resources>

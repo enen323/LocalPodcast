@@ -11,8 +11,10 @@ import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 
 import com.localpodcast.core.common.time.Clock;
 import com.localpodcast.core.model.DownloadSettings;
+import com.localpodcast.core.model.repository.DiscoverSettingsRepository;
 import com.localpodcast.core.model.repository.DownloadService;
 import com.localpodcast.core.model.repository.DownloadSettingsRepository;
+import com.localpodcast.core.model.repository.SubscriptionNotificationSettingsRepository;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -36,7 +38,8 @@ public class SettingsViewModelTest {
     public void setUp() {
         settings = new FakeSettingsRepository();
         downloadService = mock(DownloadService.class);
-        viewModel = new SettingsViewModel(settings, downloadService, Runnable::run, fixedClock());
+        viewModel = new SettingsViewModel(settings, settings, settings, downloadService,
+                Runnable::run, fixedClock());
     }
 
     @Test
@@ -96,6 +99,42 @@ public class SettingsViewModelTest {
     }
 
     @Test
+    public void subscriptionNotificationsSwitchIsPersisted() {
+        viewModel.setSubscriptionNotificationsEnabled(false);
+
+        assertFalse(settings.subscriptionNotifications);
+        assertFalse(viewModel.getState().getValue().isSubscriptionNotificationsEnabled());
+    }
+
+    @Test
+    public void discoverSwitchIsPersisted() {
+        viewModel.setDiscoverEnabled(false);
+
+        assertFalse(settings.discoverEnabled);
+        assertFalse(viewModel.getState().getValue().isDiscoverEnabled());
+    }
+
+    @Test
+    public void directoryBaseUrlIsPersistedWhenValid() {
+        viewModel.setDirectoryBaseUrl("https://directory.example.com/api/");
+
+        assertEquals("https://directory.example.com/api/", settings.directoryBaseUrl);
+        assertEquals("https://directory.example.com/api/",
+                viewModel.getState().getValue().getDirectoryBaseUrl());
+    }
+
+    @Test
+    public void invalidDirectoryBaseUrlIsRejectedWithoutPersisting() {
+        settings.directoryBaseUrl = "https://itunes.apple.com/";
+
+        viewModel.setDirectoryBaseUrl("not-a-url");
+
+        assertEquals("https://itunes.apple.com/", settings.directoryBaseUrl);
+        assertEquals("目录源地址需以 http/https 开头",
+                viewModel.getMessages().getValue().consume());
+    }
+
+    @Test
     public void stateReflectsTheStoredSettings() {
         settings.autoCleanupEnabled = true;
         settings.keepUnplayed = 5;
@@ -127,13 +166,18 @@ public class SettingsViewModelTest {
     }
 
     /** 设置仓库替身。 */
-    private static final class FakeSettingsRepository implements DownloadSettingsRepository {
+    private static final class FakeSettingsRepository implements DownloadSettingsRepository,
+            SubscriptionNotificationSettingsRepository, DiscoverSettingsRepository {
 
         long quotaBytes = DownloadSettings.DEFAULT_QUOTA_BYTES;
         boolean autoCleanupEnabled;
         int keepUnplayed = DownloadSettings.DEFAULT_KEEP_UNPLAYED;
         int deleteAfterDays = DownloadSettings.DEFAULT_DELETE_AFTER_DAYS;
         boolean wifiOnly = true;
+        boolean subscriptionNotifications = true;
+        boolean discoverEnabled = true;
+        String directoryBaseUrl = DEFAULT_DIRECTORY_BASE_URL;
+        String directoryCountry = DEFAULT_DIRECTORY_COUNTRY;
 
         @Override
         public long getDownloadQuotaBytes() {
@@ -183,6 +227,46 @@ public class SettingsViewModelTest {
         @Override
         public void setAutoDownloadWifiOnly(boolean wifiOnly) {
             this.wifiOnly = wifiOnly;
+        }
+
+        @Override
+        public boolean isSubscriptionNotificationsEnabled() {
+            return subscriptionNotifications;
+        }
+
+        @Override
+        public void setSubscriptionNotificationsEnabled(boolean enabled) {
+            subscriptionNotifications = enabled;
+        }
+
+        @Override
+        public boolean isDiscoverEnabled() {
+            return discoverEnabled;
+        }
+
+        @Override
+        public void setDiscoverEnabled(boolean enabled) {
+            discoverEnabled = enabled;
+        }
+
+        @Override
+        public String getDirectoryBaseUrl() {
+            return directoryBaseUrl;
+        }
+
+        @Override
+        public void setDirectoryBaseUrl(String baseUrl) {
+            directoryBaseUrl = baseUrl;
+        }
+
+        @Override
+        public String getDirectoryCountry() {
+            return directoryCountry;
+        }
+
+        @Override
+        public void setDirectoryCountry(String country) {
+            directoryCountry = country;
         }
     }
 }
