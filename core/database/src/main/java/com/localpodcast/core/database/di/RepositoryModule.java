@@ -5,6 +5,7 @@ import com.localpodcast.core.common.concurrent.WriteQueue;
 import com.localpodcast.core.common.time.Clock;
 import com.localpodcast.core.common.time.LocalTimeProvider;
 import com.localpodcast.core.database.AppDatabase;
+import com.localpodcast.core.database.repository.BookmarkRepositoryImpl;
 import com.localpodcast.core.database.repository.DataStoreSettingsRepository;
 import com.localpodcast.core.database.repository.DownloadRepositoryImpl;
 import com.localpodcast.core.database.repository.EpisodeRepositoryImpl;
@@ -15,6 +16,7 @@ import com.localpodcast.core.database.repository.PlaybackProgressRepositoryImpl;
 import com.localpodcast.core.database.repository.PlaybackQueueRepositoryImpl;
 import com.localpodcast.core.database.repository.StatsRepositoryImpl;
 import com.localpodcast.core.database.repository.SubscriptionRepository;
+import com.localpodcast.core.model.repository.BookmarkRepository;
 import com.localpodcast.core.model.repository.DiscoverSettingsRepository;
 import com.localpodcast.core.model.repository.DownloadRepository;
 import com.localpodcast.core.model.repository.DownloadSettingsRepository;
@@ -137,6 +139,13 @@ public final class RepositoryModule {
     public static PlaybackProgressRepository providePlaybackProgressRepository(AppDatabase database,
                                                                               WriteQueue writeQueue, Clock clock) {
         return new PlaybackProgressRepositoryImpl(database.playbackProgressDao(), writeQueue, clock);
+    }
+
+    @Provides
+    @Singleton
+    public static BookmarkRepository provideBookmarkRepository(AppDatabase database,
+                                                               WriteQueue writeQueue, Clock clock) {
+        return new BookmarkRepositoryImpl(database.bookmarkDao(), writeQueue, clock);
     }
 
     @Provides

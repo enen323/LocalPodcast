@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.PreferencesKeys;
 
 import com.localpodcast.core.model.DownloadSettings;
 import com.localpodcast.core.model.PlaybackEnhancements;
+import com.localpodcast.core.model.PlaybackScene;
 import com.localpodcast.core.model.PlaybackSpeed;
 import com.localpodcast.core.model.RefreshInterval;
 import com.localpodcast.core.model.SleepTimerOption;
@@ -56,6 +57,10 @@ public final class DataStoreSettingsRepository implements SettingsRepository, Pl
     /** 上次选择的睡眠定时选项。 */
     public static final Preferences.Key<String> KEY_SLEEP_TIMER_OPTION =
             PreferencesKeys.stringKey("playback_sleep_timer_option");
+
+    /** 当前播放场景。 */
+    public static final Preferences.Key<String> KEY_PLAYBACK_SCENE =
+            PreferencesKeys.stringKey("playback_scene");
 
     /** 订阅更新通知的全局开关。 */
     public static final Preferences.Key<Boolean> KEY_SUBSCRIPTION_NOTIFICATIONS_ENABLED =
@@ -370,6 +375,30 @@ public final class DataStoreSettingsRepository implements SettingsRepository, Pl
             store.updateDataAsync(preferences -> {
                 MutablePreferences mutable = preferences.toMutablePreferences();
                 mutable.set(KEY_SLEEP_TIMER_OPTION, target.name());
+                return mutable;
+            }).get();
+        } catch (Exception ignored) {
+            // 设置写入失败时保持旧值
+        }
+    }
+
+    @Override
+    public PlaybackScene getPlaybackScene() {
+        try {
+            Preferences preferences = store.getDataAsync().get();
+            return PlaybackScene.fromName(preferences.get(KEY_PLAYBACK_SCENE));
+        } catch (Exception e) {
+            return PlaybackScene.NONE;
+        }
+    }
+
+    @Override
+    public void setPlaybackScene(PlaybackScene scene) {
+        PlaybackScene target = PlaybackScene.normalize(scene);
+        try {
+            store.updateDataAsync(preferences -> {
+                MutablePreferences mutable = preferences.toMutablePreferences();
+                mutable.set(KEY_PLAYBACK_SCENE, target.name());
                 return mutable;
             }).get();
         } catch (Exception ignored) {

@@ -169,6 +169,24 @@ public final class Migrations {
         }
     };
 
+    /** 7 → 8：新增时间点书签表。 */
+    public static final Migration MIGRATION_7_8 = new Migration(7, 8) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS `bookmarks` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`position_ms` INTEGER NOT NULL, "
+                    + "`note` TEXT, "
+                    + "`created_at` INTEGER NOT NULL, "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS"
+                    + " `index_bookmarks_episode_id_position_ms`"
+                    + " ON `bookmarks` (`episode_id`, `position_ms`)");
+        }
+    };
+
     private Migrations() {
     }
 }

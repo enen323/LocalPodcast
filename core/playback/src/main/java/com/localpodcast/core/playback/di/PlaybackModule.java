@@ -8,6 +8,7 @@ import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.PlaybackProgressRepository;
 import com.localpodcast.core.model.repository.PlaybackQueueRepository;
+import com.localpodcast.core.model.repository.PlaybackSceneController;
 import com.localpodcast.core.model.repository.PlaybackSettingsRepository;
 import com.localpodcast.core.model.repository.StatsRepository;
 import com.localpodcast.core.playback.AndroidAudioFocusRequester;
@@ -88,6 +89,14 @@ public final class PlaybackModule {
                 episodeRepository, feedRepository, clock, taskRunner,
                 new MainThreadExecutor(), new HandlerScheduler(), textFetcher, serviceStarter,
                 audioFocusRequester, statsRepository, localTimeProvider);
+    }
+
+    /** 播放场景切换入口：设置页通过该接口切换场景而不依赖完整播放控制器。 */
+    @Provides
+    @Singleton
+    public static PlaybackSceneController providePlaybackSceneController(
+            PlaybackController controller) {
+        return controller;
     }
 
     /** 下载守卫：播放层向下载层提供"正在播放"信息与本地文件删除后的切换处理。 */

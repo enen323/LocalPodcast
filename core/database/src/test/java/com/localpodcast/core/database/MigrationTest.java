@@ -19,6 +19,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.localpodcast.core.database.entity.EpisodeEntity;
 import com.localpodcast.core.database.entity.FeedEntity;
 
 import org.junit.After;
@@ -69,6 +70,7 @@ public class MigrationTest {
         assertNotNull(schemaFile(5));
         assertNotNull(schemaFile(6));
         assertNotNull(schemaFile(7));
+        assertNotNull(schemaFile(8));
     }
 
     @Test
@@ -111,7 +113,7 @@ public class MigrationTest {
             // identity hash 已更新为版本 4
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(7).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(8).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -144,7 +146,7 @@ public class MigrationTest {
 
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(7).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(8).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -180,7 +182,7 @@ public class MigrationTest {
 
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(7).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(8).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -243,7 +245,7 @@ public class MigrationTest {
 
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(7).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(8).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -296,7 +298,7 @@ public class MigrationTest {
 
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(7).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(8).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -327,7 +329,46 @@ public class MigrationTest {
 
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(7).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(8).getAsJsonObject("database").get("identityHash").getAsString(),
+                        cursor.getString(0));
+            }
+        } finally {
+            database.close();
+        }
+    }
+
+    /**
+     * 版本 7 → 8：新增书签表，旧数据保留且书签可正常写入与级联删除。
+     */
+    @Test
+    public void migrationFrom7To8AddsBookmarksTable() {
+        JsonObject schema = readSchema(7);
+        File databaseFile = context.getDatabasePath(DB_NAME);
+        createVersionDatabase(databaseFile, schema, 7);
+        seedVersion1Data(databaseFile);
+
+        AppDatabase database = openWithMigrations();
+        try {
+            SupportSQLiteDatabase sqlite = database.getOpenHelper().getWritableDatabase();
+            FeedEntity feed = database.feedDao().findByUrl("https://example.com/feed.xml");
+            assertNotNull(feed);
+            EpisodeEntity episode = database.episodeDao().getByFeed(feed.id).get(0);
+
+            com.localpodcast.core.database.entity.BookmarkEntity bookmark =
+                    new com.localpodcast.core.database.entity.BookmarkEntity();
+            bookmark.episodeId = episode.id;
+            bookmark.positionMs = 42_000L;
+            bookmark.note = "迁移后书签";
+            bookmark.createdAt = 2_000L;
+            long bookmarkId = database.bookmarkDao().insert(bookmark);
+            assertTrue(bookmarkId > 0);
+            assertEquals(1, database.bookmarkDao().getByEpisode(episode.id).size());
+            assertEquals("迁移后书签",
+                    database.bookmarkDao().findById(bookmarkId).note);
+
+            try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals(readSchema(8).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -340,7 +381,8 @@ public class MigrationTest {
         return Room.databaseBuilder(context, AppDatabase.class, DB_NAME)
                 .addMigrations(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3,
                         Migrations.MIGRATION_3_4, Migrations.MIGRATION_4_5,
-                        Migrations.MIGRATION_5_6, Migrations.MIGRATION_6_7)
+                        Migrations.MIGRATION_5_6, Migrations.MIGRATION_6_7,
+                        Migrations.MIGRATION_7_8)
                 .allowMainThreadQueries()
                 .build();
     }

@@ -6,6 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.localpodcast.core.model.PlaybackEnhancements;
 import com.localpodcast.core.model.PlaybackPreferences;
+import com.localpodcast.core.model.PlaybackScene;
 
 import org.junit.Test;
 
@@ -99,4 +100,50 @@ public class PlaybackEnhancementResolverTest {
 
         assertEquals(3.0f, global.getDefaultSpeed(), 0.0001f);
     }
+    @Test
+    public void scenePresetOverridesGlobalWithoutFeedOverrides() {
+        PlaybackEnhancements global = new PlaybackEnhancements(1.0f, 0, 0, false, 0, 0);
+
+        EffectivePlaybackSettings settings = PlaybackEnhancementResolver.resolve(
+                PlaybackScene.WORKOUT, global, PlaybackPreferences.followGlobal());
+
+        assertEquals(1.5f, settings.getSpeed(), 0.0001f);
+        assertEquals(30_000, settings.getSkipIntroMs());
+        assertEquals(15_000, settings.getSkipOutroMs());
+        assertTrue(settings.isSkipSilence());
+        assertEquals(6, settings.getVolumeBoostDb());
+        assertEquals(0, settings.getResumeAfterPauseMs());
+    }
+
+    @Test
+    public void feedOverrideWinsOverScenePreset() {
+        PlaybackEnhancements global = new PlaybackEnhancements(1.0f, 0, 0, false, 0, 0);
+        PlaybackPreferences overrides = new PlaybackPreferences(2.0f, null, 45_000L,
+                null, Integer.valueOf(0));
+
+        EffectivePlaybackSettings settings = PlaybackEnhancementResolver.resolve(
+                PlaybackScene.COMMUTE, global, overrides);
+
+        assertEquals(2.0f, settings.getSpeed(), 0.0001f);
+        assertEquals(15_000, settings.getSkipIntroMs());
+        assertEquals(45_000, settings.getSkipOutroMs());
+        assertTrue(settings.isSkipSilence());
+        assertEquals(0, settings.getVolumeBoostDb());
+        assertEquals(5_000, settings.getResumeAfterPauseMs());
+    }
+
+    @Test
+    public void closingSceneFallsBackToGlobalSettings() {
+        PlaybackEnhancements global = new PlaybackEnhancements(0.75f, 3_000, 4_000, false, 3, 5_000);
+
+        EffectivePlaybackSettings settings = PlaybackEnhancementResolver.resolve(
+                PlaybackScene.NONE, global, PlaybackPreferences.followGlobal());
+
+        assertEquals(0.75f, settings.getSpeed(), 0.0001f);
+        assertEquals(3_000, settings.getSkipIntroMs());
+        assertEquals(4_000, settings.getSkipOutroMs());
+        assertFalse(settings.isSkipSilence());
+        assertEquals(3, settings.getVolumeBoostDb());
+    }
+
 }

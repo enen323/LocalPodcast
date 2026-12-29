@@ -6,14 +6,18 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
+import androidx.lifecycle.MutableLiveData;
 
 import com.localpodcast.core.common.time.Clock;
 import com.localpodcast.core.model.DownloadSettings;
+import com.localpodcast.core.model.PlaybackScene;
 import com.localpodcast.core.model.repository.DiscoverSettingsRepository;
 import com.localpodcast.core.model.repository.DownloadService;
 import com.localpodcast.core.model.repository.DownloadSettingsRepository;
+import com.localpodcast.core.model.repository.PlaybackSceneController;
 import com.localpodcast.core.model.repository.SubscriptionNotificationSettingsRepository;
 
 import org.junit.Before;
@@ -32,14 +36,18 @@ public class SettingsViewModelTest {
 
     private FakeSettingsRepository settings;
     private DownloadService downloadService;
+    private PlaybackSceneController playbackController;
     private SettingsViewModel viewModel;
 
     @Before
     public void setUp() {
         settings = new FakeSettingsRepository();
         downloadService = mock(DownloadService.class);
+        playbackController = mock(PlaybackSceneController.class);
+        when(playbackController.getPlaybackScene())
+                .thenReturn(new MutableLiveData<>(PlaybackScene.NONE));
         viewModel = new SettingsViewModel(settings, settings, settings, downloadService,
-                Runnable::run, fixedClock());
+                Runnable::run, fixedClock(), playbackController);
     }
 
     @Test
@@ -149,6 +157,19 @@ public class SettingsViewModelTest {
         assertEquals(5, state.getKeepUnplayedCount());
         assertEquals(14, state.getDeleteAfterDays());
         assertFalse(state.isAutoDownloadWifiOnly());
+    }
+
+    @Test
+    public void playbackSceneDefaultsToNoneAndIsExposed() {
+        assertEquals(PlaybackScene.NONE, viewModel.getPlaybackScene().getValue());
+    }
+
+    @Test
+    public void changingPlaybackSceneIsForwardedToTheController() {
+        viewModel.setPlaybackScene(PlaybackScene.BEDSIDE);
+
+        verify(playbackController).setPlaybackScene(PlaybackScene.BEDSIDE);
+        assertEquals("播放场景已更新", viewModel.getMessages().getValue().consume());
     }
 
     @Test

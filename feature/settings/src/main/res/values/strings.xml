@@ -16,6 +16,16 @@
     <string name="feature_settings_confirm">确定</string>
     <string name="feature_settings_cancel">取消</string>
     <string name="feature_settings_invalid_number">请输入有效的数字</string>
+    <string name="feature_settings_section_playback_scene">播放场景</string>
+    <string name="feature_settings_playback_scene_hint">通勤、睡前、运动场景会即时应用对应的倍速、跳过与音量增强；睡前场景自动开启 30 分钟睡眠定时。</string>
+    <string name="feature_settings_scene_none">关闭</string>
+    <string name="feature_settings_scene_commute">通勤</string>
+    <string name="feature_settings_scene_bedside">睡前</string>
+    <string name="feature_settings_scene_workout">运动</string>
+    <string name="feature_settings_scene_option_none">关闭（恢复全局与每订阅设置）</string>
+    <string name="feature_settings_scene_option_commute">通勤（1.25x，跳过片头 15s / 片尾 10s，跳过静音，音量 +3dB）</string>
+    <string name="feature_settings_scene_option_bedside">睡前（1.0x，启动 30 分钟睡眠定时）</string>
+    <string name="feature_settings_scene_option_workout">运动（1.5x，跳过片头 30s / 片尾 15s，跳过静音，音量 +6dB）</string>
     <string name="feature_settings_section_notifications">订阅更新通知</string>
     <string name="feature_settings_subscription_notifications">允许订阅更新通知</string>
     <string name="feature_settings_section_discover">播客发现</string>

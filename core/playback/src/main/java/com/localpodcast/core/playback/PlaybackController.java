@@ -17,6 +17,7 @@ import com.localpodcast.core.model.PlaybackError;
 import com.localpodcast.core.model.PlaybackMediaItem;
 import com.localpodcast.core.model.PlaybackPreferences;
 import com.localpodcast.core.model.PlaybackProgress;
+import com.localpodcast.core.model.PlaybackScene;
 import com.localpodcast.core.model.PlaybackSpeed;
 import com.localpodcast.core.model.PlaybackState;
 import com.localpodcast.core.model.PlaybackStatus;
@@ -27,6 +28,7 @@ import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.PlaybackProgressRepository;
 import com.localpodcast.core.model.repository.PlaybackQueueRepository;
+import com.localpodcast.core.model.repository.PlaybackSceneController;
 import com.localpodcast.core.model.repository.PlaybackSettingsRepository;
 import com.localpodcast.core.model.repository.StatsRepository;
 import com.localpodcast.core.parser.chapters.ChaptersParser;
@@ -48,7 +50,7 @@ import java.util.concurrent.Executor;
  * <p>线程约定：仓库读取会阻塞，放在后台线程执行；播放器调用必须在主线程执行，
  * 因此所有播放器交互都经由主线程执行器投递。
  */
-public final class PlaybackController {
+public final class PlaybackController implements PlaybackSceneController {
 
     /** 状态刷新间隔（毫秒）。 */
     public static final long TICK_INTERVAL_MS = 1000L;
@@ -80,6 +82,8 @@ public final class PlaybackController {
     private final MutableLiveData<Boolean> subtitlesEnabled = new MutableLiveData<>(Boolean.FALSE);
     private final MutableLiveData<SleepTimerOption> sleepTimerOption =
             new MutableLiveData<>(SleepTimerOption.OFF);
+    private final MutableLiveData<PlaybackScene> playbackScene =
+            new MutableLiveData<>(PlaybackScene.NONE);
     private final MutableLiveData<Boolean> chaptersAvailable = new MutableLiveData<>(Boolean.FALSE);
 
     private final Runnable tickTask = new Runnable() {
@@ -108,6 +112,9 @@ public final class PlaybackController {
     private boolean explicitPlayRequested;
     private boolean resumeSuppressed;
     private boolean episodeAdvancing;
+    private volatile PlaybackScene currentScene = PlaybackScene.NONE;
+    private volatile boolean sceneTouched;
+    private volatile boolean sceneSleepTimerActive;
 
     public PlaybackController(PlaybackQueueRepository queueRepository,
                               PlaybackProgressRepository progressRepository,
@@ -195,6 +202,20 @@ public final class PlaybackController {
         this.sessionTracker = new ListeningSessionTracker(clock,
                 localTimeProvider == null ? new SystemLocalTimeProvider() : localTimeProvider,
                 backgroundRunner, statsRepository);
+        // 恢复上次选择的播放场景（只恢复场景选择，不自动重新开始睡眠计时）。
+        backgroundRunner.execute(() -> {
+            if (sceneTouched) {
+                return;
+            }
+            final PlaybackScene stored = PlaybackScene.normalize(
+                    settingsRepository.getPlaybackScene());
+            mainExecutor.execute(() -> {
+                if (!sceneTouched) {
+                    currentScene = stored;
+                    playbackScene.setValue(stored);
+                }
+            });
+        });
     }
 
     // ------------------------------------------------------------ 对外状态
@@ -227,6 +248,11 @@ public final class PlaybackController {
     /** 睡眠定时选项。 */
     public LiveData<SleepTimerOption> getSleepTimerOption() {
         return sleepTimerOption;
+    }
+
+    /** 当前播放场景。 */
+    public LiveData<PlaybackScene> getPlaybackScene() {
+        return playbackScene;
     }
 
     /** 当前剧集 id；没有播放内容时为 0。 */
@@ -484,7 +510,10 @@ public final class PlaybackController {
                     : PlaybackCompletionPolicy.resumePositionMs(progress);
             PlaybackPreferences preferences = feedRepository.findPlaybackPreferences(episode.feedId);
             PlaybackEnhancements global = settingsRepository.getEnhancements();
-            EffectivePlaybackSettings settings = PlaybackEnhancementResolver.resolve(global, preferences);
+            PlaybackScene scene = resolveSceneForBackground();
+            playbackScene.postValue(scene);
+            EffectivePlaybackSettings settings = PlaybackEnhancementResolver.resolve(scene, global,
+                    preferences);
             Feed feed = feedRepository.findFeedById(episode.feedId);
             final String feedTitle = feed == null ? null : feed.title;
             final String feedImage = feed == null ? null : feed.imageUrl;
@@ -835,6 +864,7 @@ public final class PlaybackController {
 
     /** 设置睡眠定时。 */
     public void setSleepTimer(final SleepTimerOption option) {
+        sceneSleepTimerActive = false;
         sleepTimer.start(option);
         sleepTimerOption.postValue(option);
         backgroundRunner.execute(() -> settingsRepository.setSleepTimerOption(option));
@@ -842,9 +872,36 @@ public final class PlaybackController {
 
     /** 取消睡眠定时。 */
     public void cancelSleepTimer() {
+        sceneSleepTimerActive = false;
         sleepTimer.cancel();
         sleepTimerOption.postValue(SleepTimerOption.OFF);
         backgroundRunner.execute(() -> settingsRepository.setSleepTimerOption(SleepTimerOption.OFF));
+    }
+
+    /**
+     * 切换播放场景。
+     *
+     * <p>场景参数立即作用于当前播放（若正在播放），并持久化选择；
+     * 睡前场景会启动 30 分钟睡眠定时，离开睡前场景时只取消由场景自动启动的定时。
+     */
+    public void setPlaybackScene(final PlaybackScene scene) {
+        final PlaybackScene target = PlaybackScene.normalize(scene);
+        sceneTouched = true;
+        currentScene = target;
+        playbackScene.setValue(target);
+        handleSceneSleepTimer(target);
+        backgroundRunner.execute(() -> {
+            settingsRepository.setPlaybackScene(target);
+            if (currentEpisode == null) {
+                return;
+            }
+            PlaybackPreferences preferences =
+                    feedRepository.findPlaybackPreferences(currentEpisode.feedId);
+            PlaybackEnhancements global = settingsRepository.getEnhancements();
+            EffectivePlaybackSettings resolved =
+                    PlaybackEnhancementResolver.resolve(target, global, preferences);
+            mainExecutor.execute(() -> applySettings(resolved));
+        });
     }
 
     /** 睡眠定时剩余时间（毫秒）。 */
@@ -950,8 +1007,9 @@ public final class PlaybackController {
             }
             PlaybackPreferences preferences =
                     feedRepository.findPlaybackPreferences(currentEpisode.feedId);
+            PlaybackScene scene = resolveSceneForBackground();
             EffectivePlaybackSettings resolved =
-                    PlaybackEnhancementResolver.resolve(target, preferences);
+                    PlaybackEnhancementResolver.resolve(scene, target, preferences);
             mainExecutor.execute(() -> applySettings(resolved));
         });
     }
@@ -966,10 +1024,40 @@ public final class PlaybackController {
                 return;
             }
             PlaybackEnhancements global = settingsRepository.getEnhancements();
+            PlaybackScene scene = resolveSceneForBackground();
             EffectivePlaybackSettings resolved =
-                    PlaybackEnhancementResolver.resolve(global, preferences);
+                    PlaybackEnhancementResolver.resolve(scene, global, preferences);
             mainExecutor.execute(() -> applySettings(resolved));
         });
+    }
+
+    /** 读取当前场景；若尚未由用户切换则从设置仓库加载。 */
+    private PlaybackScene resolveSceneForBackground() {
+        if (sceneTouched) {
+            return currentScene;
+        }
+        PlaybackScene stored = PlaybackScene.normalize(settingsRepository.getPlaybackScene());
+        currentScene = stored;
+        return stored;
+    }
+
+    /** 应用场景附带的睡眠定时动作。 */
+    private void handleSceneSleepTimer(PlaybackScene target) {
+        SleepTimerOption enterOption = target.getSleepTimerOnEnter();
+        if (enterOption != null && enterOption != SleepTimerOption.OFF) {
+            sleepTimer.start(enterOption);
+            sleepTimerOption.postValue(enterOption);
+            sceneSleepTimerActive = true;
+            backgroundRunner.execute(() -> settingsRepository.setSleepTimerOption(enterOption));
+            return;
+        }
+        if (sceneSleepTimerActive) {
+            sceneSleepTimerActive = false;
+            sleepTimer.cancel();
+            sleepTimerOption.postValue(SleepTimerOption.OFF);
+            backgroundRunner.execute(() ->
+                    settingsRepository.setSleepTimerOption(SleepTimerOption.OFF));
+        }
     }
 
     /** 应用生效中的增强设置。 */
@@ -1015,6 +1103,7 @@ public final class PlaybackController {
         if (sleepTimer.isExpired()) {
             sleepTimer.cancel();
             sleepTimerOption.postValue(SleepTimerOption.OFF);
+            sceneSleepTimerActive = false;
             pausePlayback();
         }
 

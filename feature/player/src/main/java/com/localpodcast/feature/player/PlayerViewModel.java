@@ -3,16 +3,20 @@ package com.localpodcast.feature.player;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.Transformations;
 import androidx.lifecycle.ViewModel;
 
 import com.localpodcast.core.common.concurrent.TaskRunner;
 import com.localpodcast.core.common.event.Event;
+import com.localpodcast.core.model.Bookmark;
 import com.localpodcast.core.model.Chapter;
 import com.localpodcast.core.model.DownloadState;
 import com.localpodcast.core.model.PlaybackEnhancements;
 import com.localpodcast.core.model.PlaybackPreferences;
+import com.localpodcast.core.model.PlaybackScene;
 import com.localpodcast.core.model.PlaybackState;
 import com.localpodcast.core.model.SleepTimerOption;
+import com.localpodcast.core.model.repository.BookmarkRepository;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.PlaybackSettingsRepository;
@@ -40,6 +44,7 @@ public class PlayerViewModel extends ViewModel {
     private final EpisodeRepository episodeRepository;
     private final FeedRepository feedRepository;
     private final PlaybackSettingsRepository settingsRepository;
+    private final BookmarkRepository bookmarkRepository;
     private final TaskRunner taskRunner;
 
     private final MediatorLiveData<PlayerUiState> state = new MediatorLiveData<>();
@@ -51,6 +56,10 @@ public class PlayerViewModel extends ViewModel {
     private final MutableLiveData<PlaybackPreferences> feedPreferences =
             new MutableLiveData<>(PlaybackPreferences.followGlobal());
     private final MutableLiveData<Event<String>> messages = new MutableLiveData<>();
+    private final MutableLiveData<Long> bookmarkEpisodeId = new MutableLiveData<>(0L);
+    private final MutableLiveData<List<Bookmark>> emptyBookmarks =
+            new MutableLiveData<>(Collections.emptyList());
+    private final LiveData<List<Bookmark>> bookmarks;
 
     private PlaybackState playbackState = PlaybackState.empty();
     private boolean subtitlesEnabled;
@@ -65,12 +74,16 @@ public class PlayerViewModel extends ViewModel {
                            EpisodeRepository episodeRepository,
                            FeedRepository feedRepository,
                            PlaybackSettingsRepository settingsRepository,
+                           BookmarkRepository bookmarkRepository,
                            TaskRunner taskRunner) {
         this.controller = controller;
         this.episodeRepository = episodeRepository;
         this.feedRepository = feedRepository;
         this.settingsRepository = settingsRepository;
+        this.bookmarkRepository = bookmarkRepository;
         this.taskRunner = taskRunner;
+        this.bookmarks = Transformations.switchMap(bookmarkEpisodeId,
+                id -> id == null || id <= 0L ? emptyBookmarks : bookmarkRepository.observeBookmarks(id));
         observeSources();
         reloadGlobalEnhancements();
         // 先发布一份空状态，界面无需处理 null 状态。
@@ -100,6 +113,16 @@ public class PlayerViewModel extends ViewModel {
     /** 一次性提示消息。 */
     public LiveData<Event<String>> getMessages() {
         return messages;
+    }
+
+    /** 当前剧集的时间点书签（按时间点升序）。 */
+    public LiveData<List<Bookmark>> getBookmarks() {
+        return bookmarks;
+    }
+
+    /** 当前播放场景。 */
+    public LiveData<PlaybackScene> getPlaybackScene() {
+        return controller.getPlaybackScene();
     }
 
     // ------------------------------------------------------------ 播放操作
@@ -178,6 +201,33 @@ public class PlayerViewModel extends ViewModel {
         controller.retry();
     }
 
+    // ------------------------------------------------------------ 时间点书签
+
+    /** 将当前播放位置与备注保存为书签。 */
+    public void addBookmark(String note) {
+        long episodeId = playbackState.getEpisodeId();
+        if (episodeId <= 0L) {
+            return;
+        }
+        final long positionMs = playbackState.getPositionMs();
+        final String normalizedNote = note == null ? "" : note.trim();
+        taskRunner.execute(() -> bookmarkRepository.addBookmark(episodeId, positionMs,
+                normalizedNote));
+    }
+
+    /** 删除书签。 */
+    public void deleteBookmark(long bookmarkId) {
+        taskRunner.execute(() -> bookmarkRepository.deleteBookmark(bookmarkId));
+    }
+
+    /** 跳转到书签时间点。 */
+    public void seekToBookmark(Bookmark bookmark) {
+        if (bookmark == null) {
+            return;
+        }
+        controller.seekTo(bookmark.getPositionMs());
+    }
+
     // ------------------------------------------------------------ 播放增强
 
     /** 更新全局播放增强设置，并立即作用于当前播放。 */
@@ -185,6 +235,11 @@ public class PlayerViewModel extends ViewModel {
         controller.updateGlobalEnhancements(enhancements);
         globalEnhancements.setValue(enhancements == null
                 ? PlaybackEnhancements.defaults() : enhancements);
+    }
+
+    /** 切换播放场景，并立即作用于当前播放。 */
+    public void setPlaybackScene(PlaybackScene scene) {
+        controller.setPlaybackScene(scene);
     }
 
     /** 更新当前订阅的播放偏好覆盖，并立即作用于当前播放。 */
@@ -238,6 +293,7 @@ public class PlayerViewModel extends ViewModel {
             return;
         }
         loadedEpisodeId = episodeId;
+        bookmarkEpisodeId.setValue(episodeId > 0L ? episodeId : 0L);
         if (episodeId <= 0L) {
             downloadState.setValue(null);
             return;

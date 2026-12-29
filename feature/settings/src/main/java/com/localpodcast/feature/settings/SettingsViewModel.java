@@ -8,9 +8,11 @@ import com.localpodcast.core.common.concurrent.TaskRunner;
 import com.localpodcast.core.common.event.Event;
 import com.localpodcast.core.common.time.Clock;
 import com.localpodcast.core.model.DownloadSettings;
+import com.localpodcast.core.model.PlaybackScene;
 import com.localpodcast.core.model.repository.DownloadService;
 import com.localpodcast.core.model.repository.DiscoverSettingsRepository;
 import com.localpodcast.core.model.repository.DownloadSettingsRepository;
+import com.localpodcast.core.model.repository.PlaybackSceneController;
 import com.localpodcast.core.model.repository.SubscriptionNotificationSettingsRepository;
 
 import javax.inject.Inject;
@@ -39,6 +41,7 @@ public class SettingsViewModel extends ViewModel {
     private final DownloadService downloadService;
     private final TaskRunner taskRunner;
     private final Clock clock;
+    private final PlaybackSceneController playbackController;
 
     private final MutableLiveData<SettingsUiState> state = new MutableLiveData<>();
     private final MutableLiveData<Event<String>> messages = new MutableLiveData<>();
@@ -49,13 +52,15 @@ public class SettingsViewModel extends ViewModel {
     public SettingsViewModel(DownloadSettingsRepository settingsRepository,
                               SubscriptionNotificationSettingsRepository notificationSettings,
                               DiscoverSettingsRepository discoverSettings,
-                              DownloadService downloadService, TaskRunner taskRunner, Clock clock) {
+                              DownloadService downloadService, TaskRunner taskRunner, Clock clock,
+                              PlaybackSceneController playbackController) {
         this.settingsRepository = settingsRepository;
         this.notificationSettings = notificationSettings;
         this.discoverSettings = discoverSettings;
         this.downloadService = downloadService;
         this.taskRunner = taskRunner;
         this.clock = clock;
+        this.playbackController = playbackController;
         this.refreshedAt.setValue(clock.nowMillis());
         reload();
     }
@@ -165,6 +170,17 @@ public class SettingsViewModel extends ViewModel {
             messages.postValue(new Event<>("目录源地址已更新"));
             reload();
         });
+    }
+
+    /** 当前播放场景。 */
+    public LiveData<PlaybackScene> getPlaybackScene() {
+        return playbackController.getPlaybackScene();
+    }
+
+    /** 切换播放场景；立即作用于当前播放并持久化。 */
+    public void setPlaybackScene(PlaybackScene scene) {
+        playbackController.setPlaybackScene(scene);
+        messages.postValue(new Event<>("播放场景已更新"));
     }
 
     /** 默认配额。 */

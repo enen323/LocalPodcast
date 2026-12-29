@@ -7,6 +7,7 @@ import android.content.Context;
 
 import androidx.test.core.app.ApplicationProvider;
 
+import com.localpodcast.core.model.PlaybackScene;
 import com.localpodcast.core.model.SleepTimerOption;
 
 import org.junit.Before;
@@ -45,5 +46,25 @@ public class PlayerSettingsDialogsTest {
     public void nullSleepTimerIsTreatedAsOff() {
         assertEquals(context.getString(R.string.feature_player_option_off),
                 PlayerSettingsDialogs.sleepTimerLabel(context, null));
+    }
+
+    @Test
+    public void sceneLabelsCoverEverySceneAndOptionDescriptions() {
+        assertEquals(context.getString(R.string.feature_player_scene_none),
+                PlayerSettingsDialogs.sceneLabel(context, PlaybackScene.NONE));
+        assertEquals(context.getString(R.string.feature_player_scene_commute),
+                PlayerSettingsDialogs.sceneLabel(context, PlaybackScene.COMMUTE));
+        assertEquals(context.getString(R.string.feature_player_scene_bedside),
+                PlayerSettingsDialogs.sceneLabel(context, PlaybackScene.BEDSIDE));
+        assertEquals(context.getString(R.string.feature_player_scene_workout),
+                PlayerSettingsDialogs.sceneLabel(context, PlaybackScene.WORKOUT));
+        assertTrue(PlayerSettingsDialogs.sceneOptionLabel(context, PlaybackScene.COMMUTE)
+                .contains("1.25x"));
+        assertTrue(PlayerSettingsDialogs.sceneOptionLabel(context, PlaybackScene.BEDSIDE)
+                .contains("30"));
+        assertTrue(PlayerSettingsDialogs.sceneOptionLabel(context, PlaybackScene.WORKOUT)
+                .contains("1.5x"));
+        assertEquals(context.getString(R.string.feature_player_scene_option_none),
+                PlayerSettingsDialogs.sceneOptionLabel(context, null));
     }
 }

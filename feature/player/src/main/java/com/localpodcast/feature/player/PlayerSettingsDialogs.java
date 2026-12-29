@@ -5,6 +5,7 @@ import android.content.Context;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.localpodcast.core.model.PlaybackEnhancements;
 import com.localpodcast.core.model.PlaybackPreferences;
+import com.localpodcast.core.model.PlaybackScene;
 import com.localpodcast.core.model.PlaybackSpeed;
 import com.localpodcast.core.model.SleepTimerOption;
 
@@ -63,6 +64,10 @@ public final class PlayerSettingsDialogs {
 
         /** 每订阅播放偏好覆盖变化。 */
         void onFeedChanged(PlaybackPreferences preferences);
+
+        /** 播放场景变化。 */
+        default void onSceneChanged(PlaybackScene scene) {
+        }
     }
 
     /**
@@ -171,13 +176,32 @@ public final class PlayerSettingsDialogs {
      */
     public static void showEnhancements(Context context, PlaybackEnhancements global,
                                         PlaybackPreferences feed, EnhancementsCallback callback) {
+        showEnhancements(context, PlaybackScene.NONE, global, feed, callback);
+    }
+
+    /**
+     * 播放增强对话框（带当前播放场景）。
+     *
+     * @param context  上下文
+     * @param scene    当前播放场景
+     * @param global   当前全局设置
+     * @param feed     当前订阅覆盖
+     * @param callback 变更回调
+     */
+    public static void showEnhancements(Context context, PlaybackScene scene,
+                                        PlaybackEnhancements global,
+                                        PlaybackPreferences feed, EnhancementsCallback callback) {
         PlaybackEnhancements currentGlobal = global == null
                 ? PlaybackEnhancements.defaults() : global;
         PlaybackPreferences currentFeed = feed == null
                 ? PlaybackPreferences.followGlobal() : feed;
+        PlaybackScene currentScene = PlaybackScene.normalize(scene);
         List<String> labels = new ArrayList<>();
         List<Integer> actions = new ArrayList<>();
 
+        labels.add(context.getString(R.string.feature_player_scene)
+                + "：" + sceneLabel(context, currentScene));
+        actions.add(11);
         labels.add(context.getString(R.string.feature_player_enhancement_default_speed)
                 + "：" + PlaybackSpeed.label(currentGlobal.getDefaultSpeed()));
         actions.add(0);
@@ -226,13 +250,15 @@ public final class PlayerSettingsDialogs {
                 .setItems(items, (dialog, which) -> {
                     int action = actions.get(which);
                     dialog.dismiss();
-                    handleEnhancementAction(context, action, currentGlobal, currentFeed, callback);
+                    handleEnhancementAction(context, action, currentScene, currentGlobal, currentFeed,
+                            callback);
                 })
                 .show();
     }
 
     /** 处理播放增强项的选择。 */
     private static void handleEnhancementAction(Context context, int action,
+                                                PlaybackScene scene,
                                                 PlaybackEnhancements global,
                                                 PlaybackPreferences feed,
                                                 EnhancementsCallback callback) {
@@ -240,6 +266,9 @@ public final class PlayerSettingsDialogs {
             return;
         }
         switch (action) {
+            case 11:
+                showScene(context, scene, callback::onSceneChanged);
+                break;
             case 0:
                 showSpeed(context, global.getDefaultSpeed(), speed -> callback.onGlobalChanged(
                         copyGlobal(global, speed, global.getSkipIntroMs(), global.getSkipOutroMs(),
@@ -459,6 +488,64 @@ public final class PlayerSettingsDialogs {
             return context.getString(R.string.feature_player_option_follow_global);
         }
         return context.getString(R.string.feature_player_enhancement_db, value.intValue());
+    }
+
+    /** 播放场景选择对话框。 */
+    private static void showScene(Context context, PlaybackScene current, SceneCallback callback) {
+        PlaybackScene[] scenes = PlaybackScene.values();
+        String[] labels = new String[scenes.length];
+        int checked = 0;
+        for (int i = 0; i < scenes.length; i++) {
+            labels[i] = sceneOptionLabel(context, scenes[i]);
+            if (scenes[i] == current) {
+                checked = i;
+            }
+        }
+        new MaterialAlertDialogBuilder(context)
+                .setTitle(R.string.feature_player_scene_dialog_title)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    dialog.dismiss();
+                    if (callback != null) {
+                        callback.onSceneSelected(scenes[which]);
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** 播放场景短标签。 */
+    public static String sceneLabel(Context context, PlaybackScene scene) {
+        PlaybackScene target = PlaybackScene.normalize(scene);
+        switch (target) {
+            case COMMUTE:
+                return context.getString(R.string.feature_player_scene_commute);
+            case BEDSIDE:
+                return context.getString(R.string.feature_player_scene_bedside);
+            case WORKOUT:
+                return context.getString(R.string.feature_player_scene_workout);
+            default:
+                return context.getString(R.string.feature_player_scene_none);
+        }
+    }
+
+    /** 播放场景选项标签（含参数摘要）。 */
+    public static String sceneOptionLabel(Context context, PlaybackScene scene) {
+        PlaybackScene target = PlaybackScene.normalize(scene);
+        switch (target) {
+            case COMMUTE:
+                return context.getString(R.string.feature_player_scene_option_commute);
+            case BEDSIDE:
+                return context.getString(R.string.feature_player_scene_option_bedside);
+            case WORKOUT:
+                return context.getString(R.string.feature_player_scene_option_workout);
+            default:
+                return context.getString(R.string.feature_player_scene_option_none);
+        }
+    }
+
+    /** 播放场景选择回调。 */
+    private interface SceneCallback {
+        void onSceneSelected(PlaybackScene scene);
     }
 
     /** 睡眠定时选项标签。 */

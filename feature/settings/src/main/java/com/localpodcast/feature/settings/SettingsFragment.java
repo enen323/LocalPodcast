@@ -1,5 +1,6 @@
 package com.localpodcast.feature.settings;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.LayoutInflater;
@@ -16,6 +17,7 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.localpodcast.core.common.navigation.AppNavigator;
+import com.localpodcast.core.model.PlaybackScene;
 import com.localpodcast.feature.settings.databinding.FragmentSettingsBinding;
 
 import dagger.hilt.android.AndroidEntryPoint;
@@ -45,6 +47,8 @@ public class SettingsFragment extends Fragment {
 
         viewModel = new ViewModelProvider(this).get(SettingsViewModel.class);
         viewModel.getState().observe(getViewLifecycleOwner(), this::render);
+        viewModel.getPlaybackScene().observe(getViewLifecycleOwner(),
+                this::renderPlaybackScene);
         viewModel.getMessages().observe(getViewLifecycleOwner(), event -> {
             String message = event == null ? null : event.consume();
             if (message != null && binding != null) {
@@ -55,6 +59,7 @@ public class SettingsFragment extends Fragment {
         binding.quotaButton.setOnClickListener(v -> showQuotaDialog());
         binding.keepUnplayedButton.setOnClickListener(v -> showKeepUnplayedDialog());
         binding.deleteAfterDaysButton.setOnClickListener(v -> showDeleteAfterDaysDialog());
+        binding.playbackSceneButton.setOnClickListener(v -> showPlaybackSceneDialog());
         binding.autoCleanupSwitch.setOnCheckedChangeListener((button, checked) ->
                 viewModel.setAutoCleanupEnabled(checked));
         binding.wifiOnlySwitch.setOnCheckedChangeListener((button, checked) ->
@@ -113,6 +118,66 @@ public class SettingsFragment extends Fragment {
         }
         if (binding.discoverEnabledSwitch.isChecked() != state.isDiscoverEnabled()) {
             binding.discoverEnabledSwitch.setChecked(state.isDiscoverEnabled());
+        }
+    }
+
+    /** 渲染当前播放场景。 */
+    private void renderPlaybackScene(PlaybackScene scene) {
+        if (binding == null) {
+            return;
+        }
+        binding.playbackSceneValue.setText(sceneLabel(requireContext(), scene));
+    }
+
+    /** 选择播放场景。 */
+    private void showPlaybackSceneDialog() {
+        PlaybackScene[] scenes = PlaybackScene.values();
+        CharSequence[] labels = new CharSequence[scenes.length];
+        PlaybackScene current = viewModel.getPlaybackScene().getValue();
+        int checked = 0;
+        for (int i = 0; i < scenes.length; i++) {
+            labels[i] = sceneOptionLabel(requireContext(), scenes[i]);
+            if (scenes[i] == current) {
+                checked = i;
+            }
+        }
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.feature_settings_section_playback_scene)
+                .setSingleChoiceItems(labels, checked, (dialog, which) -> {
+                    dialog.dismiss();
+                    viewModel.setPlaybackScene(scenes[which]);
+                })
+                .setNegativeButton(R.string.feature_settings_cancel, null)
+                .show();
+    }
+
+    /** 播放场景短标签。 */
+    public static String sceneLabel(Context context, PlaybackScene scene) {
+        PlaybackScene target = PlaybackScene.normalize(scene);
+        switch (target) {
+            case COMMUTE:
+                return context.getString(R.string.feature_settings_scene_commute);
+            case BEDSIDE:
+                return context.getString(R.string.feature_settings_scene_bedside);
+            case WORKOUT:
+                return context.getString(R.string.feature_settings_scene_workout);
+            default:
+                return context.getString(R.string.feature_settings_scene_none);
+        }
+    }
+
+    /** 播放场景选项标签（含参数摘要）。 */
+    private static String sceneOptionLabel(Context context, PlaybackScene scene) {
+        PlaybackScene target = PlaybackScene.normalize(scene);
+        switch (target) {
+            case COMMUTE:
+                return context.getString(R.string.feature_settings_scene_option_commute);
+            case BEDSIDE:
+                return context.getString(R.string.feature_settings_scene_option_bedside);
+            case WORKOUT:
+                return context.getString(R.string.feature_settings_scene_option_workout);
+            default:
+                return context.getString(R.string.feature_settings_scene_option_none);
         }
     }
 

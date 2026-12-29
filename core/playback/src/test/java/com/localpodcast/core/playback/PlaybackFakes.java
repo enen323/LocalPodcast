@@ -8,6 +8,7 @@ import com.localpodcast.core.model.PlaybackEnhancements;
 import com.localpodcast.core.model.PlaybackError;
 import com.localpodcast.core.model.PlaybackProgress;
 import com.localpodcast.core.model.PlaybackMediaItem;
+import com.localpodcast.core.model.PlaybackScene;
 import com.localpodcast.core.model.QueueEntry;
 import com.localpodcast.core.model.SleepTimerOption;
 import com.localpodcast.core.model.repository.PlaybackProgressRepository;
@@ -250,6 +251,7 @@ public final class PlaybackFakes {
 
         private PlaybackEnhancements enhancements = PlaybackEnhancements.defaults();
         private SleepTimerOption sleepTimerOption = SleepTimerOption.OFF;
+        private PlaybackScene playbackScene = PlaybackScene.NONE;
 
         @Override
         public PlaybackEnhancements getEnhancements() {
@@ -281,6 +283,16 @@ public final class PlaybackFakes {
         @Override
         public void setSleepTimerOption(SleepTimerOption option) {
             sleepTimerOption = option == null ? SleepTimerOption.OFF : option;
+        }
+
+        @Override
+        public PlaybackScene getPlaybackScene() {
+            return playbackScene;
+        }
+
+        @Override
+        public void setPlaybackScene(PlaybackScene scene) {
+            playbackScene = PlaybackScene.normalize(scene);
         }
     }
 

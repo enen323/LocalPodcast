@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.Preferences;
 import androidx.datastore.preferences.core.PreferencesFileSerializer;
 import androidx.test.core.app.ApplicationProvider;
 
+import com.localpodcast.core.model.PlaybackScene;
 import com.localpodcast.core.model.RefreshInterval;
 
 import org.junit.Before;
@@ -91,5 +92,18 @@ public class SettingsRepositoryTest {
 
         assertEquals("https://itunes.apple.com/", repository.getDirectoryBaseUrl());
         assertEquals("us", repository.getDirectoryCountry());
+    }
+
+    @Test
+    public void playbackSceneDefaultsToNoneAndPersistsSelection() {
+        assertEquals(PlaybackScene.NONE, repository.getPlaybackScene());
+
+        repository.setPlaybackScene(PlaybackScene.WORKOUT);
+
+        assertEquals(PlaybackScene.WORKOUT, repository.getPlaybackScene());
+
+        repository.setPlaybackScene(null);
+
+        assertEquals(PlaybackScene.NONE, repository.getPlaybackScene());
     }
 }

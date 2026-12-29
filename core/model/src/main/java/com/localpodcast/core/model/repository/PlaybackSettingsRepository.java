@@ -1,6 +1,7 @@
 package com.localpodcast.core.model.repository;
 
 import com.localpodcast.core.model.PlaybackEnhancements;
+import com.localpodcast.core.model.PlaybackScene;
 import com.localpodcast.core.model.SleepTimerOption;
 
 /**
@@ -27,4 +28,10 @@ public interface PlaybackSettingsRepository {
 
     /** 写入睡眠定时选项。 */
     void setSleepTimerOption(SleepTimerOption option);
+
+    /** 读取当前播放场景；未设置时为 {@link PlaybackScene#NONE}。 */
+    PlaybackScene getPlaybackScene();
+
+    /** 写入当前播放场景。 */
+    void setPlaybackScene(PlaybackScene scene);
 }

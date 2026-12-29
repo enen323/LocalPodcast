@@ -5,6 +5,7 @@ import androidx.room.RoomDatabase;
 import androidx.room.TypeConverters;
 
 import com.localpodcast.core.database.dao.AppMetaDao;
+import com.localpodcast.core.database.dao.BookmarkDao;
 import com.localpodcast.core.database.dao.CustomCategoryDao;
 import com.localpodcast.core.database.dao.DownloadTaskDao;
 import com.localpodcast.core.database.dao.EpisodeDao;
@@ -18,6 +19,7 @@ import com.localpodcast.core.database.dao.PlaybackProgressDao;
 import com.localpodcast.core.database.dao.QueueDao;
 import com.localpodcast.core.database.dao.StatsDao;
 import com.localpodcast.core.database.entity.AppMetaEntity;
+import com.localpodcast.core.database.entity.BookmarkEntity;
 import com.localpodcast.core.database.entity.CustomCategoryEntity;
 import com.localpodcast.core.database.entity.DatabaseConverters;
 import com.localpodcast.core.database.entity.DownloadTaskEntity;
@@ -43,7 +45,8 @@ import com.localpodcast.core.database.entity.TranscriptChunkEntity;
  * 版本 4 追加按本地日聚合的收听统计表（见 {@link Migrations#MIGRATION_3_4}），
  * 版本 5 追加转写文本、分块索引与知识卡片表（见 {@link Migrations#MIGRATION_4_5}）；
  * 版本 6 追加收件箱、自定义分类、通知与健康检查字段（见 {@link Migrations#MIGRATION_5_6}）；
- * 版本 7 追加多 RSS 源表（见 {@link Migrations#MIGRATION_6_7}）。
+ * 版本 7 追加多 RSS 源表（见 {@link Migrations#MIGRATION_6_7}）；
+ * 版本 8 追加时间点书签表（见 {@link Migrations#MIGRATION_7_8}）。
  */
 @Database(
         entities = {
@@ -61,9 +64,10 @@ import com.localpodcast.core.database.entity.TranscriptChunkEntity;
                 KnowledgeCardEntity.class,
                 InboxEntryEntity.class,
                 CustomCategoryEntity.class,
-                FeedSourceEntity.class
+                FeedSourceEntity.class,
+                BookmarkEntity.class
         },
-        version = 7,
+        version = 8,
         exportSchema = true)
 @TypeConverters({DatabaseConverters.class})
 public abstract class AppDatabase extends RoomDatabase {
@@ -93,4 +97,6 @@ public abstract class AppDatabase extends RoomDatabase {
     public abstract CustomCategoryDao customCategoryDao();
 
     public abstract FeedSourceDao feedSourceDao();
+
+    public abstract BookmarkDao bookmarkDao();
 }
