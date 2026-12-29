@@ -17,6 +17,9 @@
     <string name="nav_episode_detail">剧集详情</string>
     <string name="nav_knowledge_ask">播客问答</string>
     <string name="nav_knowledge_card">知识卡片</string>
+    <string name="nav_episode_notes">笔记与收藏</string>
+    <string name="nav_transcript">文字稿</string>
+    <string name="nav_tags">标签管理</string>
     <string name="action_knowledge">播客问答 / 知识卡片</string>
 
     <string name="mini_player_cover">当前播放封面</string>

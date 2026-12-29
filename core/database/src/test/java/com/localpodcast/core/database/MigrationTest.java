@@ -69,6 +69,8 @@ public class MigrationTest {
         assertNotNull(schemaFile(5));
         assertNotNull(schemaFile(6));
         assertNotNull(schemaFile(7));
+        assertNotNull(schemaFile(8));
+        assertNotNull(schemaFile(9));
     }
 
     @Test
@@ -111,7 +113,7 @@ public class MigrationTest {
             // identity hash 已更新为版本 4
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(7).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(9).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -144,7 +146,7 @@ public class MigrationTest {
 
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(7).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(9).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -180,7 +182,7 @@ public class MigrationTest {
 
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(7).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(9).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -243,7 +245,7 @@ public class MigrationTest {
 
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(7).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(9).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -296,7 +298,7 @@ public class MigrationTest {
 
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(7).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(9).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -327,7 +329,127 @@ public class MigrationTest {
 
             try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
                 assertTrue(cursor.moveToFirst());
-                assertEquals(readSchema(7).getAsJsonObject("database").get("identityHash").getAsString(),
+                assertEquals(readSchema(9).getAsJsonObject("database").get("identityHash").getAsString(),
+                        cursor.getString(0));
+            }
+        } finally {
+            database.close();
+        }
+    }
+
+    /**
+     * 版本 7 → 9：经 7→8 书签表与 8→9 笔记表后，数据完整且新表可用。
+     */
+    @Test
+    public void migrationFrom7To8AddsNotesTables() throws InterruptedException {
+        JsonObject schema = readSchema(7);
+        File databaseFile = context.getDatabasePath(DB_NAME);
+        createVersionDatabase(databaseFile, schema, 7);
+        seedVersion1Data(databaseFile);
+
+        AppDatabase database = openWithMigrations();
+        try {
+            SupportSQLiteDatabase sqlite = database.getOpenHelper().getWritableDatabase();
+            FeedEntity feed = database.feedDao().findByUrl("https://example.com/feed.xml");
+            assertNotNull(feed);
+            long episodeId = database.episodeDao().getByFeed(feed.id).get(0).id;
+
+            com.localpodcast.core.database.entity.BookmarkEntity bookmark =
+                    new com.localpodcast.core.database.entity.BookmarkEntity();
+            bookmark.episodeId = episodeId;
+            bookmark.positionMs = 12_000L;
+            bookmark.title = "书签";
+            bookmark.note = "备注";
+            bookmark.createdAt = 1_000L;
+            bookmark.updatedAt = 1_000L;
+            long bookmarkId = database.notesDao().insertBookmark(bookmark);
+            assertTrue(bookmarkId > 0L);
+
+            com.localpodcast.core.database.entity.EpisodeNoteEntity note =
+                    new com.localpodcast.core.database.entity.EpisodeNoteEntity();
+            note.episodeId = episodeId;
+            note.content = "听后笔记";
+            note.updatedAt = 1_000L;
+            database.notesDao().upsertNote(note);
+
+            com.localpodcast.core.database.entity.TagEntity tag =
+                    new com.localpodcast.core.database.entity.TagEntity();
+            tag.name = "重点";
+            tag.color = "#FF0000";
+            tag.createdAt = 1_000L;
+            long tagId = database.notesDao().insertTag(tag);
+            assertTrue(tagId > 0L);
+
+            com.localpodcast.core.database.entity.NoteTagEntity noteTag =
+                    new com.localpodcast.core.database.entity.NoteTagEntity();
+            noteTag.episodeId = episodeId;
+            noteTag.tagId = tagId;
+            database.notesDao().insertNoteTag(noteTag);
+
+            com.localpodcast.core.database.entity.ClipEntity clip =
+                    new com.localpodcast.core.database.entity.ClipEntity();
+            clip.episodeId = episodeId;
+            clip.startMs = 1_000L;
+            clip.endMs = 5_000L;
+            clip.title = "片段";
+            clip.createdAt = 1_000L;
+            clip.updatedAt = 1_000L;
+            assertTrue(database.notesDao().insertClip(clip) > 0L);
+
+            com.localpodcast.core.database.entity.NoteImageEntity image =
+                    new com.localpodcast.core.database.entity.NoteImageEntity();
+            image.episodeId = episodeId;
+            image.localPath = "/tmp/a.jpg";
+            image.mimeType = "image/jpeg";
+            image.sizeBytes = 42L;
+            image.createdAt = 1_000L;
+            assertTrue(database.notesDao().insertImage(image) > 0L);
+
+            // 级联删除：删除剧集后笔记、书签、片段与笔记标签关联都被清理
+            sqlite.execSQL("DELETE FROM episodes WHERE id = " + episodeId);
+            assertFalse(database.notesDao().getAllTags().isEmpty());
+            assertNull(database.notesDao().findNote(episodeId));
+            assertTrue(LiveDataTestSupport.awaitValue(
+                    database.notesDao().observeBookmarks(episodeId)).isEmpty());
+            assertTrue(LiveDataTestSupport.awaitValue(
+                    database.notesDao().observeTagsForNote(episodeId)).isEmpty());
+        } finally {
+            database.close();
+        }
+    }
+
+    /**
+     * 版本 8（develop#2 书签 schema）→ 9：旧 bookmarks 数据迁入 episode_bookmarks，
+     * 且新增笔记表可用。
+     */
+    @Test
+    public void migrationFromLegacyV8CopiesBookmarks() throws InterruptedException {
+        JsonObject schema = readSchema(8);
+        File databaseFile = context.getDatabasePath(DB_NAME);
+        createVersionDatabase(databaseFile, schema, 8);
+        seedVersion1Data(databaseFile);
+        SQLiteDatabase legacy = SQLiteDatabase.openOrCreateDatabase(databaseFile, null);
+        try {
+            legacy.execSQL("INSERT INTO bookmarks (episode_id, position_ms, note, created_at)"
+                    + " VALUES (1, 12345, '旧书签备注', 999)");
+        } finally {
+            legacy.close();
+        }
+
+        AppDatabase database = openWithMigrations();
+        try {
+            SupportSQLiteDatabase sqlite = database.getOpenHelper().getWritableDatabase();
+            java.util.List<com.localpodcast.core.database.entity.BookmarkEntity> copied =
+                    LiveDataTestSupport.awaitValue(
+                            database.notesDao().observeBookmarks(1L));
+            assertEquals(1, copied.size());
+            assertEquals(12345L, copied.get(0).positionMs);
+            assertEquals("旧书签备注", copied.get(0).note);
+            assertEquals(999L, copied.get(0).createdAt);
+
+            try (Cursor cursor = sqlite.query("SELECT identity_hash FROM room_master_table")) {
+                assertTrue(cursor.moveToFirst());
+                assertEquals(readSchema(9).getAsJsonObject("database").get("identityHash").getAsString(),
                         cursor.getString(0));
             }
         } finally {
@@ -340,7 +462,8 @@ public class MigrationTest {
         return Room.databaseBuilder(context, AppDatabase.class, DB_NAME)
                 .addMigrations(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3,
                         Migrations.MIGRATION_3_4, Migrations.MIGRATION_4_5,
-                        Migrations.MIGRATION_5_6, Migrations.MIGRATION_6_7)
+                        Migrations.MIGRATION_5_6, Migrations.MIGRATION_6_7,
+                        Migrations.MIGRATION_7_8, Migrations.MIGRATION_8_9)
                 .allowMainThreadQueries()
                 .build();
     }

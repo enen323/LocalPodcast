@@ -5,8 +5,11 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
+import android.text.InputType;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -17,6 +20,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.bumptech.glide.Glide;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.localpodcast.core.common.navigation.AppNavigator;
 import com.localpodcast.core.common.text.DurationText;
@@ -147,6 +151,9 @@ public class PlayerFragment extends Fragment {
         binding.queueChip.setOnClickListener(v -> openQueue());
         binding.enhancementsChip.setOnClickListener(v -> showEnhancementsDialog());
         binding.feedPreferencesChip.setOnClickListener(v -> showFeedPreferencesDialog());
+        binding.bookmarkChip.setOnClickListener(v -> showAddBookmarkDialog());
+        binding.clipChip.setOnClickListener(v -> showAddClipDialog());
+        binding.notesChip.setOnClickListener(v -> openNotesPage());
     }
 
     /** 渲染播放状态。 */
@@ -249,6 +256,100 @@ public class PlayerFragment extends Fragment {
         }
         return getString(R.string.feature_player_sleep_timer_remaining,
                 DurationText.formatShort(state.getSleepTimerRemainingMs()));
+    }
+
+    /** 在当前播放位置添加书签。 */
+    private void showAddBookmarkDialog() {
+        PlayerUiState state = viewModel.getState().getValue();
+        if (state == null || !state.hasContent()) {
+            return;
+        }
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.VERTICAL);
+        int padding = dp(20);
+        container.setPadding(padding, padding / 2, padding, 0);
+        EditText titleInput = new EditText(requireContext());
+        titleInput.setHint(R.string.feature_player_bookmark_title);
+        EditText noteInput = new EditText(requireContext());
+        noteInput.setHint(R.string.feature_player_bookmark_note);
+        container.addView(titleInput);
+        container.addView(noteInput);
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.feature_player_add_bookmark)
+                .setView(container)
+                .setNegativeButton(R.string.feature_player_cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) ->
+                        viewModel.addBookmark(titleInput.getText().toString(),
+                                noteInput.getText().toString()))
+                .show();
+    }
+
+    /** 添加精彩片段剪藏：默认从当前位置开始，30 秒后结束，可修改。 */
+    private void showAddClipDialog() {
+        PlayerUiState state = viewModel.getState().getValue();
+        if (state == null || !state.hasContent()) {
+            return;
+        }
+        long positionMs = Math.max(0L, state.getPositionMs());
+        long startSeconds = positionMs / 1000L;
+        long endSeconds = startSeconds + 30L;
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.VERTICAL);
+        int padding = dp(20);
+        container.setPadding(padding, padding / 2, padding, 0);
+        EditText startInput = new EditText(requireContext());
+        startInput.setHint(R.string.feature_player_clip_start);
+        startInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        startInput.setText(String.valueOf(startSeconds));
+        EditText endInput = new EditText(requireContext());
+        endInput.setHint(R.string.feature_player_clip_end);
+        endInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        endInput.setText(String.valueOf(endSeconds));
+        EditText titleInput = new EditText(requireContext());
+        titleInput.setHint(R.string.feature_player_clip_title);
+        EditText noteInput = new EditText(requireContext());
+        noteInput.setHint(R.string.feature_player_clip_note);
+        container.addView(startInput);
+        container.addView(endInput);
+        container.addView(titleInput);
+        container.addView(noteInput);
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.feature_player_add_clip)
+                .setView(container)
+                .setNegativeButton(R.string.feature_player_cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    long start = parseSeconds(startInput.getText().toString()) * 1000L;
+                    long end = parseSeconds(endInput.getText().toString()) * 1000L;
+                    viewModel.addClip(start, end, titleInput.getText().toString(),
+                            noteInput.getText().toString());
+                })
+                .show();
+    }
+
+    /** 打开当前剧集的笔记与书签页。 */
+    private void openNotesPage() {
+        PlayerUiState state = viewModel.getState().getValue();
+        long episodeId = state == null ? 0L : state.getEpisodeId();
+        AppNavigator navigator = getActivity() instanceof AppNavigator
+                ? (AppNavigator) getActivity() : null;
+        if (navigator != null && episodeId > 0L) {
+            navigator.openEpisodeNotes(episodeId);
+        }
+    }
+
+    private static long parseSeconds(String text) {
+        if (text == null) {
+            return 0L;
+        }
+        try {
+            return Long.parseLong(text.trim());
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * requireContext().getResources().getDisplayMetrics().density);
     }
 
     /** 字幕操作对话框。 */

@@ -2,6 +2,7 @@ package com.localpodcast.core.model.repository;
 
 import androidx.lifecycle.LiveData;
 
+import com.localpodcast.core.model.SubtitleCue;
 import com.localpodcast.core.model.knowledge.AnswerResult;
 import com.localpodcast.core.model.knowledge.KnowledgeCard;
 
@@ -29,6 +30,9 @@ public interface KnowledgeRepository {
 
     /** 是否已存在本地转写索引。 */
     boolean hasTranscript(long episodeId);
+
+    /** 观察某期剧集已缓存的文字稿条目（按时间升序）；没有缓存时为空列表。 */
+    LiveData<java.util.List<SubtitleCue>> observeTranscript(long episodeId);
 
     /** 已建立转写索引的剧集数量。 */
     int countIndexedEpisodes();

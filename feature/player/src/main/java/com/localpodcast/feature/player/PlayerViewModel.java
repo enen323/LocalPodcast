@@ -15,6 +15,7 @@ import com.localpodcast.core.model.PlaybackState;
 import com.localpodcast.core.model.SleepTimerOption;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
+import com.localpodcast.core.model.repository.NotesRepository;
 import com.localpodcast.core.model.repository.PlaybackSettingsRepository;
 import com.localpodcast.core.parser.subtitle.SubtitleFormat;
 import com.localpodcast.core.playback.PlaybackController;
@@ -41,6 +42,7 @@ public class PlayerViewModel extends ViewModel {
     private final FeedRepository feedRepository;
     private final PlaybackSettingsRepository settingsRepository;
     private final TaskRunner taskRunner;
+    private final NotesRepository notesRepository;
 
     private final MediatorLiveData<PlayerUiState> state = new MediatorLiveData<>();
     private final MutableLiveData<List<Chapter>> chapters =
@@ -60,17 +62,28 @@ public class PlayerViewModel extends ViewModel {
     private long loadedEpisodeId = -1L;
     private long loadedFeedId = -1L;
 
-    @Inject
+    /** 测试与旧调用方使用：不含笔记仓储时书签/剪藏操作为空操作。 */
     public PlayerViewModel(PlaybackController controller,
                            EpisodeRepository episodeRepository,
                            FeedRepository feedRepository,
                            PlaybackSettingsRepository settingsRepository,
                            TaskRunner taskRunner) {
+        this(controller, episodeRepository, feedRepository, settingsRepository, taskRunner, null);
+    }
+
+    @Inject
+    public PlayerViewModel(PlaybackController controller,
+                           EpisodeRepository episodeRepository,
+                           FeedRepository feedRepository,
+                           PlaybackSettingsRepository settingsRepository,
+                           TaskRunner taskRunner,
+                           NotesRepository notesRepository) {
         this.controller = controller;
         this.episodeRepository = episodeRepository;
         this.feedRepository = feedRepository;
         this.settingsRepository = settingsRepository;
         this.taskRunner = taskRunner;
+        this.notesRepository = notesRepository;
         observeSources();
         reloadGlobalEnhancements();
         // 先发布一份空状态，界面无需处理 null 状态。
@@ -176,6 +189,42 @@ public class PlayerViewModel extends ViewModel {
     /** 重试当前播放。 */
     public void retry() {
         controller.retry();
+    }
+
+    /** 在当前播放位置添加时间点书签。 */
+    public void addBookmark(String title, String note) {
+        if (notesRepository == null) {
+            return;
+        }
+        long episodeId = playbackState.getEpisodeId();
+        long positionMs = playbackState.getPositionMs();
+        if (episodeId <= 0L) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            notesRepository.addBookmark(episodeId, positionMs, title, note);
+            messages.postValue(new Event<>("书签已添加"));
+        });
+    }
+
+    /** 添加精彩片段剪藏；起止时间非法时提示错误。 */
+    public void addClip(long startMs, long endMs, String title, String note) {
+        if (notesRepository == null) {
+            return;
+        }
+        long episodeId = playbackState.getEpisodeId();
+        if (episodeId <= 0L) {
+            return;
+        }
+        taskRunner.execute(() -> {
+            try {
+                notesRepository.addClip(episodeId, startMs, endMs, title, note);
+                messages.postValue(new Event<>("片段已保存"));
+            } catch (IllegalArgumentException e) {
+                messages.postValue(new Event<>(e.getMessage() == null
+                        ? "片段结束时间必须晚于开始时间" : e.getMessage()));
+            }
+        });
     }
 
     // ------------------------------------------------------------ 播放增强

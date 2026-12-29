@@ -4,6 +4,7 @@ import android.content.Context;
 
 import com.localpodcast.core.common.concurrent.SerialTaskRunner;
 import com.localpodcast.core.common.concurrent.TaskRunner;
+import com.localpodcast.core.common.file.NoteImageStore;
 import com.localpodcast.core.common.file.OpmlFileStore;
 import com.localpodcast.core.common.time.Clock;
 import com.localpodcast.core.common.time.LocalTimeProvider;
@@ -55,5 +56,12 @@ public final class CommonModule {
     @Singleton
     public static OpmlFileStore provideOpmlFileStore(@ApplicationContext Context context) {
         return new OpmlFileStore(context);
+    }
+
+    /** 笔记图片附件存储：应用专属外部目录，无需存储权限。 */
+    @Provides
+    @Singleton
+    public static NoteImageStore provideNoteImageStore(@ApplicationContext Context context) {
+        return new NoteImageStore(context);
     }
 }

@@ -35,6 +35,7 @@
     <string name="feature_episodes_search_clear">清空</string>
     <string name="feature_episodes_chapters">章节</string>
     <string name="feature_episodes_transcript">字幕</string>
+    <string name="feature_episodes_notes">笔记与书签</string>
     <string name="feature_episodes_ask_episode">向播客提问</string>
     <string name="feature_episodes_card_empty">本期暂无知识卡片内容</string>
     <string name="feature_episodes_card_source_transcript">来源：转写文本</string>
