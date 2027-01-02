@@ -3,6 +3,7 @@ package com.localpodcast.feature.episodes;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.localpodcast.core.model.SubtitleCue;
 import com.localpodcast.core.model.knowledge.AnswerResult;
 import com.localpodcast.core.model.knowledge.KnowledgeCard;
 import com.localpodcast.core.model.repository.KnowledgeRepository;
@@ -30,6 +31,11 @@ class FakeKnowledgeRepository implements KnowledgeRepository {
     @Override
     public boolean hasTranscript(long episodeId) {
         return false;
+    }
+
+    @Override
+    public LiveData<List<SubtitleCue>> observeTranscript(long episodeId) {
+        return new MutableLiveData<>(Collections.emptyList());
     }
 
     @Override

@@ -246,16 +246,22 @@
                     android:text="@string/feature_player_feed_preferences" />
 
                 <com.google.android.material.chip.Chip
-                    android:id="@+id/bookmark_add_chip"
+                    android:id="@+id/bookmark_chip"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/feature_player_bookmark_add" />
+                    android:text="@string/feature_player_add_bookmark" />
 
                 <com.google.android.material.chip.Chip
-                    android:id="@+id/bookmark_list_chip"
+                    android:id="@+id/clip_chip"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="@string/feature_player_bookmark_list" />
+                    android:text="@string/feature_player_add_clip" />
+
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/notes_chip"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feature_player_notes" />
             </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
 

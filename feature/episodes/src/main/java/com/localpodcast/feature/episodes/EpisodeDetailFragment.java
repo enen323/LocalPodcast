@@ -67,6 +67,8 @@ public class EpisodeDetailFragment extends Fragment {
         binding.enqueueButton.setOnClickListener(v -> enqueueEpisode());
         binding.downloadButton.setOnClickListener(v -> onDownloadClicked());
         binding.knowledgeAskButton.setOnClickListener(v -> openKnowledgeAsk());
+        binding.transcriptButton.setOnClickListener(v -> openTranscript());
+        binding.notesButton.setOnClickListener(v -> openNotes());
         viewModel.load(episodeId);
     }
 
@@ -297,6 +299,22 @@ public class EpisodeDetailFragment extends Fragment {
         AppNavigator navigator = NavigationTarget.from(requireActivity());
         if (navigator != null) {
             navigator.openKnowledgeAsk(episodeId);
+        }
+    }
+
+    /** 打开本期完整文字稿页。 */
+    private void openTranscript() {
+        AppNavigator navigator = NavigationTarget.from(requireActivity());
+        if (navigator != null) {
+            navigator.openTranscript(episodeId);
+        }
+    }
+
+    /** 打开本期笔记、书签与标签页。 */
+    private void openNotes() {
+        AppNavigator navigator = NavigationTarget.from(requireActivity());
+        if (navigator != null) {
+            navigator.openEpisodeNotes(episodeId);
         }
     }
 

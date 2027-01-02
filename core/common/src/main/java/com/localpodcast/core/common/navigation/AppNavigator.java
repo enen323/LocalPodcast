@@ -70,6 +70,15 @@ public interface AppNavigator {
     /** 打开指定剧集的知识卡片页。 */
     void openKnowledgeCard(long episodeId);
 
+    /** 打开指定剧集的笔记与收藏页（书签、笔记、标签、片段、图片、关联）。 */
+    void openEpisodeNotes(long episodeId);
+
+    /** 打开指定剧集的完整文字稿页。 */
+    void openTranscript(long episodeId);
+
+    /** 打开标签管理页。 */
+    void openTagManagement();
+
     /** 必要时申请通知权限（Android 13+）；授权或无需申请时执行回调。 */
     void requestNotificationPermission(Runnable onReady);
 }

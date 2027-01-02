@@ -7,17 +7,18 @@ import androidx.room.Index;
 import androidx.room.PrimaryKey;
 
 /**
- * 时间点书签表：保存剧集播放位置与备注，随剧集级联删除。
+ * 时间点书签表：随剧集级联删除。
  */
-@Entity(tableName = "bookmarks",
+@Entity(tableName = "episode_bookmarks",
         foreignKeys = @ForeignKey(entity = EpisodeEntity.class,
                 parentColumns = "id",
                 childColumns = "episode_id",
                 onDelete = ForeignKey.CASCADE),
-        indices = {@Index(value = {"episode_id", "position_ms"})})
+        indices = {@Index("episode_id"), @Index(value = {"episode_id", "position_ms"})})
 public class BookmarkEntity {
 
     @PrimaryKey(autoGenerate = true)
+    @ColumnInfo(name = "id")
     public long id;
 
     @ColumnInfo(name = "episode_id")
@@ -26,8 +27,15 @@ public class BookmarkEntity {
     @ColumnInfo(name = "position_ms")
     public long positionMs;
 
+    @ColumnInfo(name = "title")
+    public String title;
+
+    @ColumnInfo(name = "note")
     public String note;
 
     @ColumnInfo(name = "created_at")
     public long createdAt;
+
+    @ColumnInfo(name = "updated_at")
+    public long updatedAt;
 }

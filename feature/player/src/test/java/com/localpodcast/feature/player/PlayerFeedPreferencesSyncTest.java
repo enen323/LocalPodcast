@@ -17,7 +17,6 @@ import com.localpodcast.core.model.MediaKind;
 import com.localpodcast.core.model.PlaybackEnhancements;
 import com.localpodcast.core.model.PlaybackPreferences;
 import com.localpodcast.core.model.QueueEntry;
-import com.localpodcast.core.model.repository.BookmarkRepository;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.PlaybackProgressRepository;
@@ -73,7 +72,7 @@ public class PlayerFeedPreferencesSyncTest {
                 new NoopScheduler(), url -> "{}");
         controller.attachPlayer(new TestPlayerGateway());
         viewModel = new PlayerViewModel(controller, episodeRepository, feedRepository,
-                settingsRepository, mock(BookmarkRepository.class), Runnable::run);
+                settingsRepository, Runnable::run);
         viewModel.getState().observeForever(state -> { });
     }
 

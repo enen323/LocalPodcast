@@ -5,18 +5,17 @@ import com.localpodcast.core.common.concurrent.WriteQueue;
 import com.localpodcast.core.common.time.Clock;
 import com.localpodcast.core.common.time.LocalTimeProvider;
 import com.localpodcast.core.database.AppDatabase;
-import com.localpodcast.core.database.repository.BookmarkRepositoryImpl;
 import com.localpodcast.core.database.repository.DataStoreSettingsRepository;
 import com.localpodcast.core.database.repository.DownloadRepositoryImpl;
 import com.localpodcast.core.database.repository.EpisodeRepositoryImpl;
 import com.localpodcast.core.database.repository.FeedSourceRepositoryImpl;
 import com.localpodcast.core.database.repository.InboxRepositoryImpl;
+import com.localpodcast.core.database.repository.NotesRepositoryImpl;
 import com.localpodcast.core.database.repository.OpmlRepositoryImpl;
 import com.localpodcast.core.database.repository.PlaybackProgressRepositoryImpl;
 import com.localpodcast.core.database.repository.PlaybackQueueRepositoryImpl;
 import com.localpodcast.core.database.repository.StatsRepositoryImpl;
 import com.localpodcast.core.database.repository.SubscriptionRepository;
-import com.localpodcast.core.model.repository.BookmarkRepository;
 import com.localpodcast.core.model.repository.DiscoverSettingsRepository;
 import com.localpodcast.core.model.repository.DownloadRepository;
 import com.localpodcast.core.model.repository.DownloadSettingsRepository;
@@ -24,6 +23,7 @@ import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.FeedSourceRepository;
 import com.localpodcast.core.model.repository.InboxRepository;
+import com.localpodcast.core.model.repository.NotesRepository;
 import com.localpodcast.core.model.repository.OpmlRepository;
 import com.localpodcast.core.model.repository.PlaybackProgressRepository;
 import com.localpodcast.core.model.repository.PlaybackQueueRepository;
@@ -143,13 +143,6 @@ public final class RepositoryModule {
 
     @Provides
     @Singleton
-    public static BookmarkRepository provideBookmarkRepository(AppDatabase database,
-                                                               WriteQueue writeQueue, Clock clock) {
-        return new BookmarkRepositoryImpl(database.bookmarkDao(), writeQueue, clock);
-    }
-
-    @Provides
-    @Singleton
     public static PlaybackSettingsRepository providePlaybackSettingsRepository(
             DataStore<Preferences> dataStore) {
         return new DataStoreSettingsRepository(dataStore);
@@ -170,6 +163,14 @@ public final class RepositoryModule {
     }
 
     /** 统计仓库：收听会话落库、按本地日聚合与统计查询。 */
+    /** 学习笔记仓库：书签、笔记、标签、片段剪藏、图片附件与笔记关联。 */
+    @Provides
+    @Singleton
+    public static NotesRepository provideNotesRepository(AppDatabase database, WriteQueue writeQueue,
+                                                         Clock clock) {
+        return new NotesRepositoryImpl(database, writeQueue, clock);
+    }
+
     @Provides
     @Singleton
     public static StatsRepository provideStatsRepository(AppDatabase database, WriteQueue writeQueue,

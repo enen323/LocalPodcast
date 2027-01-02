@@ -112,4 +112,29 @@
             app:argType="long" />
     </fragment>
 
+    <fragment
+        android:id="@+id/episodeNotesFragment"
+        android:name="com.localpodcast.feature.notes.EpisodeNotesFragment"
+        android:label="@string/nav_episode_notes">
+
+        <argument
+            android:name="episodeId"
+            app:argType="long" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/transcriptFragment"
+        android:name="com.localpodcast.feature.notes.TranscriptFragment"
+        android:label="@string/nav_transcript">
+
+        <argument
+            android:name="episodeId"
+            app:argType="long" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/tagsFragment"
+        android:name="com.localpodcast.feature.notes.TagsFragment"
+        android:label="@string/nav_tags" />
+
 </navigation>

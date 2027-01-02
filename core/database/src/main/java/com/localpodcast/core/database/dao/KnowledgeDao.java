@@ -22,6 +22,9 @@ public interface KnowledgeDao {
     @Query("SELECT * FROM episode_transcripts WHERE episode_id = :episodeId")
     EpisodeTranscriptEntity findTranscript(long episodeId);
 
+    @Query("SELECT * FROM episode_transcripts WHERE episode_id = :episodeId")
+    LiveData<EpisodeTranscriptEntity> observeTranscript(long episodeId);
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     void saveTranscript(EpisodeTranscriptEntity transcript);
 

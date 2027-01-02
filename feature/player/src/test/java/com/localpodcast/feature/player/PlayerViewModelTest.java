@@ -6,18 +6,15 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import androidx.lifecycle.MutableLiveData;
 
-import com.localpodcast.core.model.Bookmark;
 import com.localpodcast.core.model.Chapter;
 import com.localpodcast.core.model.DownloadState;
 import com.localpodcast.core.model.Episode;
@@ -32,7 +29,6 @@ import com.localpodcast.core.model.PlaybackStatus;
 import com.localpodcast.core.model.QueueEntry;
 import com.localpodcast.core.model.SleepTimerOption;
 import com.localpodcast.core.model.SubtitleCue;
-import com.localpodcast.core.model.repository.BookmarkRepository;
 import com.localpodcast.core.model.repository.EpisodeRepository;
 import com.localpodcast.core.model.repository.FeedRepository;
 import com.localpodcast.core.model.repository.PlaybackProgressRepository;
@@ -71,7 +67,6 @@ public class PlayerViewModelTest {
     private PlaybackSettingsRepository settingsRepository;
     private EpisodeRepository episodeRepository;
     private FeedRepository feedRepository;
-    private BookmarkRepository bookmarkRepository;
     private PlaybackController controller;
     private TestPlayerGateway gateway;
     private PlayerViewModel viewModel;
@@ -89,9 +84,6 @@ public class PlayerViewModelTest {
         settingsRepository = mock(PlaybackSettingsRepository.class);
         episodeRepository = mock(EpisodeRepository.class);
         feedRepository = mock(FeedRepository.class);
-        bookmarkRepository = mock(BookmarkRepository.class);
-        when(bookmarkRepository.observeBookmarks(anyLong()))
-                .thenReturn(new MutableLiveData<>(new ArrayList<Bookmark>()));
         when(queueRepository.observeQueue()).thenReturn(queueLiveData);
         when(settingsRepository.getEnhancements()).thenReturn(PlaybackEnhancements.defaults());
         when(feedRepository.findPlaybackPreferences(anyLong()))
@@ -103,7 +95,7 @@ public class PlayerViewModelTest {
                 new NoopScheduler(), url -> CHAPTERS_JSON);
         controller.attachPlayer(gateway);
         viewModel = new PlayerViewModel(controller, episodeRepository, feedRepository,
-                settingsRepository, bookmarkRepository, Runnable::run);
+                settingsRepository, Runnable::run);
         // 观察状态后聚合源才会派发初始值，与界面实际使用方式一致。
         viewModel.getState().observeForever(state -> { });
     }
@@ -294,51 +286,5 @@ public class PlayerViewModelTest {
         @Override
         public void remove(Runnable task) {
         }
-    }
-    @Test
-    public void addBookmarkSavesCurrentPositionAndTrimmedNote() {
-        Episode episode = new Episode();
-        episode.id = 7L;
-        episode.feedId = 1L;
-        episode.title = "第 7 期";
-        episode.enclosureUrl = "https://example.com/7.mp3";
-        episode.mimeType = "audio/mpeg";
-        episode.mediaKind = MediaKind.AUDIO;
-        when(episodeRepository.findEpisodeById(7L)).thenReturn(episode);
-        when(episodeRepository.findLocalFilePath(7L)).thenReturn(null);
-        controller.playNow(7L);
-        controller.seekTo(45_000L);
-
-        viewModel.addBookmark("  重点内容  ");
-
-        verify(bookmarkRepository).addBookmark(7L, 45_000L, "重点内容");
-    }
-
-    @Test
-    public void addBookmarkWithoutPlaybackContentIsIgnored() {
-        viewModel.addBookmark("无内容");
-
-        verify(bookmarkRepository, never()).addBookmark(anyLong(), anyLong(), anyString());
-    }
-
-    @Test
-    public void deleteBookmarkForwardsToRepository() {
-        viewModel.deleteBookmark(12L);
-
-        verify(bookmarkRepository).deleteBookmark(12L);
-    }
-
-    @Test
-    public void seekingToBookmarkJumpsToStoredPosition() {
-        Episode episode = new Episode();
-        episode.id = 7L;
-        episode.feedId = 1L;
-        episode.enclosureUrl = "https://example.com/7.mp3";
-        when(episodeRepository.findEpisodeById(7L)).thenReturn(episode);
-        controller.playNow(7L);
-
-        viewModel.seekToBookmark(new Bookmark(1L, 7L, 32_000L, "重点", 1_000L));
-
-        assertEquals(32_000L, gateway.getPositionMs());
     }
 }

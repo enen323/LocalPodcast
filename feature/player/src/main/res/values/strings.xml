@@ -44,19 +44,6 @@
     <string name="feature_player_scene_option_commute">通勤（1.25x，跳过片头 15s / 片尾 10s，跳过静音，音量 +3dB）</string>
     <string name="feature_player_scene_option_bedside">睡前（1.0x，启动 30 分钟睡眠定时）</string>
     <string name="feature_player_scene_option_workout">运动（1.5x，跳过片头 30s / 片尾 15s，跳过静音，音量 +6dB）</string>
-    <string name="feature_player_bookmark_add">添加书签</string>
-    <string name="feature_player_bookmark_list">书签</string>
-    <string name="feature_player_bookmark_count">书签 (%1$d)</string>
-    <string name="feature_player_bookmark_add_title">添加书签</string>
-    <string name="feature_player_bookmark_add_message">保存当前位置 %1$s</string>
-    <string name="feature_player_bookmark_note_hint">备注（可选）</string>
-    <string name="feature_player_bookmark_save">保存</string>
-    <string name="feature_player_bookmark_saved">已添加书签</string>
-    <string name="feature_player_bookmark_list_title">书签列表</string>
-    <string name="feature_player_bookmark_empty">暂无书签，播放时可添加当前位置</string>
-    <string name="feature_player_bookmark_delete">删除</string>
-    <string name="feature_player_bookmark_close">关闭</string>
-    <string name="feature_player_bookmark_item">%1$s  %2$s</string>
     <string name="feature_player_speed_dialog_title">播放倍速</string>
     <string name="feature_player_sleep_timer_dialog_title">睡眠定时</string>
     <string name="feature_player_enhancements_title">播放增强</string>
@@ -75,4 +62,14 @@
     <string name="feature_player_speed_value">%1$s</string>
     <string name="feature_player_sleep_timer_remaining">剩余 %1$s</string>
     <string name="feature_player_sleep_timer_end_of_episode">本集结束</string>
+    <string name="feature_player_add_bookmark">书签</string>
+    <string name="feature_player_add_clip">剪藏片段</string>
+    <string name="feature_player_notes">笔记</string>
+    <string name="feature_player_bookmark_title">书签标题</string>
+    <string name="feature_player_bookmark_note">书签备注</string>
+    <string name="feature_player_clip_start">开始（秒）</string>
+    <string name="feature_player_clip_end">结束（秒）</string>
+    <string name="feature_player_clip_title">片段标题</string>
+    <string name="feature_player_clip_note">片段备注</string>
+    <string name="feature_player_cancel">取消</string>
 </resources>

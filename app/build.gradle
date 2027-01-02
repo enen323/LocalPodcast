@@ -3,6 +3,64 @@ plugins {
     alias(libs.plugins.hilt.android)
 }
 
+// Debug 构建按分支/工作树隔离 applicationId：
+// 每个工作树或分支拥有独立的数据目录，避免多个分支共用同一设备数据库导致
+// Room 版本/identity hash 不一致而启动崩溃。release 保持原包名不变。
+// 可通过 -PworktreeId=xxx 或环境变量 WORKTREE_ID 显式指定后缀标识。
+def readGitOutput = { List<String> args ->
+    try {
+        def builder = new ProcessBuilder(['git'] + args)
+        builder.directory(rootProject.projectDir)
+        builder.redirectErrorStream(true)
+        def process = builder.start()
+        def output = process.inputStream.getText('UTF-8').trim()
+        return process.waitFor() == 0 ? output : ''
+    } catch (Exception ignored) {
+        return ''
+    }
+}
+
+def resolveDebugWorktreeId = { ->
+    def explicit = providers.gradleProperty('worktreeId').orNull
+            ?: providers.environmentVariable('WORKTREE_ID').orNull
+    if (explicit != null && !explicit.trim().isEmpty()) {
+        return explicit.trim()
+    }
+    def branch = readGitOutput(['rev-parse', '--abbrev-ref', 'HEAD'])
+    if (branch != null && !branch.isEmpty() && branch != 'HEAD') {
+        return branch
+    }
+    def commit = readGitOutput(['rev-parse', '--short', 'HEAD'])
+    def worktree = new File(rootProject.projectDir.toString()).canonicalFile.name
+    return "detached_" + (commit.isEmpty() ? 'nogit' : commit) + "_" + worktree
+}
+
+def sanitizeApplicationIdSegment = { String value ->
+    def cleaned = value.toLowerCase().replaceAll(/[^a-z0-9]+/, '_')
+            .replaceAll(/^_+|_+$/, '')
+    if (cleaned.isEmpty()) {
+        cleaned = 'local'
+    }
+    if (!(cleaned ==~ /^[a-z].*/)) {
+        cleaned = 'wt_' + cleaned
+    }
+    if (cleaned.length() > 24) {
+        cleaned = cleaned.substring(0, 24).replaceAll(/_+$/, '')
+    }
+    if (cleaned.isEmpty()) {
+        cleaned = 'local'
+    }
+    return cleaned
+}
+
+def rawDebugWorktreeId = resolveDebugWorktreeId()
+def debugWorktreeHash = new BigInteger(1,
+        java.security.MessageDigest.getInstance('SHA-256')
+                .digest(rawDebugWorktreeId.getBytes('UTF-8')))
+        .toString(16).padLeft(64, '0').substring(0, 6)
+def debugApplicationIdSuffix = '.debug.wt_' +
+        sanitizeApplicationIdSegment(rawDebugWorktreeId) + '_' + debugWorktreeHash
+
 android {
     namespace 'com.localpodcast.app'
     compileSdk 37
@@ -22,7 +80,7 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix '.debug'
+            applicationIdSuffix debugApplicationIdSuffix
             versionNameSuffix '-debug'
         }
         release {
@@ -87,6 +145,7 @@ dependencies {
     implementation project(':feature:stats')
     implementation project(':feature:settings')
     implementation project(':feature:knowledge')
+    implementation project(':feature:notes')
 
     // UI 基础
     implementation libs.androidx.appcompat

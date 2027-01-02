@@ -99,6 +99,22 @@ public final class KnowledgeRepositoryImpl implements KnowledgeRepository {
     }
 
     @Override
+    public LiveData<List<SubtitleCue>> observeTranscript(long episodeId) {
+        MediatorLiveData<List<SubtitleCue>> result = new MediatorLiveData<>();
+        result.addSource(dao.observeTranscript(episodeId), entity -> {
+            List<SubtitleCue> cues = new ArrayList<>();
+            if (entity != null) {
+                for (TranscriptSegment segment : toSegments(entity.segmentsJson)) {
+                    cues.add(new SubtitleCue(segment.getStartMs(), segment.getEndMs(),
+                            segment.getText()));
+                }
+            }
+            result.setValue(cues);
+        });
+        return result;
+    }
+
+    @Override
     public int countIndexedEpisodes() {
         return dao.countTranscripts();
     }

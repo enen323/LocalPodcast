@@ -5,15 +5,16 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.LayoutInflater;
+import android.text.InputType;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.TextView;
+import android.widget.EditText;
+import android.widget.LinearLayout;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -23,7 +24,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import com.localpodcast.core.common.navigation.AppNavigator;
 import com.localpodcast.core.common.text.DurationText;
-import com.localpodcast.core.model.Bookmark;
 import com.localpodcast.core.model.Chapter;
 import com.localpodcast.core.model.DownloadState;
 import com.localpodcast.core.model.PlaybackEnhancements;
@@ -32,12 +32,10 @@ import com.localpodcast.core.model.PlaybackScene;
 import com.localpodcast.core.model.PlaybackSpeed;
 import com.localpodcast.core.model.SleepTimerOption;
 import com.localpodcast.core.parser.subtitle.SubtitleFormat;
-import com.localpodcast.feature.player.databinding.DialogBookmarkListBinding;
 import com.localpodcast.feature.player.databinding.FragmentPlayerBinding;
 
 import dagger.hilt.android.AndroidEntryPoint;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -63,10 +61,6 @@ public class PlayerFragment extends Fragment {
     private FragmentPlayerBinding binding;
     private PlayerViewModel viewModel;
     private ChapterAdapter chapterAdapter;
-    private BookmarkAdapter bookmarkAdapter;
-    private AlertDialog bookmarkDialog;
-    private TextView bookmarkDialogEmpty;
-    private List<Bookmark> bookmarks = Collections.emptyList();
 
     private final ExecutorService subtitleExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -95,12 +89,10 @@ public class PlayerFragment extends Fragment {
         viewModel = new ViewModelProvider(this).get(PlayerViewModel.class);
 
         setupChapters();
-        setupBookmarks();
         setupControls();
 
         viewModel.getState().observe(getViewLifecycleOwner(), this::render);
         viewModel.getChapters().observe(getViewLifecycleOwner(), this::renderChapters);
-        viewModel.getBookmarks().observe(getViewLifecycleOwner(), this::renderBookmarks);
         viewModel.getGlobalEnhancements().observe(getViewLifecycleOwner(), this::renderGlobal);
         // 订阅偏好由 ViewModel 在当前订阅变化时自行读取，这里不再反向触发刷新，
         // 避免观察者与刷新之间形成回环。
@@ -118,22 +110,6 @@ public class PlayerFragment extends Fragment {
         binding.chaptersList.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.chaptersList.setAdapter(chapterAdapter);
         binding.chaptersList.setNestedScrollingEnabled(false);
-    }
-
-    /** 时间点书签列表与操作。 */
-    private void setupBookmarks() {
-        bookmarkAdapter = new BookmarkAdapter(new BookmarkAdapter.Listener() {
-            @Override
-            public void onSelect(Bookmark bookmark) {
-                viewModel.seekToBookmark(bookmark);
-                dismissBookmarkDialog();
-            }
-
-            @Override
-            public void onDelete(Bookmark bookmark) {
-                viewModel.deleteBookmark(bookmark.getId());
-            }
-        });
     }
 
     /** 控件绑定。 */
@@ -176,8 +152,9 @@ public class PlayerFragment extends Fragment {
         binding.queueChip.setOnClickListener(v -> openQueue());
         binding.enhancementsChip.setOnClickListener(v -> showEnhancementsDialog());
         binding.feedPreferencesChip.setOnClickListener(v -> showFeedPreferencesDialog());
-        binding.bookmarkAddChip.setOnClickListener(v -> showAddBookmarkDialog());
-        binding.bookmarkListChip.setOnClickListener(v -> showBookmarkListDialog());
+        binding.bookmarkChip.setOnClickListener(v -> showAddBookmarkDialog());
+        binding.clipChip.setOnClickListener(v -> showAddClipDialog());
+        binding.notesChip.setOnClickListener(v -> openNotesPage());
     }
 
     /** 渲染播放状态。 */
@@ -235,68 +212,6 @@ public class PlayerFragment extends Fragment {
         binding.queueChip.setText(getString(R.string.feature_player_queue)
                 + (state.getQueueSize() > 0 ? " (" + state.getQueueSize() + ")" : ""));
         binding.chaptersChip.setVisibility(hasChapters ? View.VISIBLE : View.GONE);
-        binding.bookmarkAddChip.setEnabled(state.hasContent());
-        binding.bookmarkListChip.setEnabled(state.hasContent());
-    }
-
-    /** 渲染当前剧集的书签列表与计数。 */
-    private void renderBookmarks(List<Bookmark> values) {
-        bookmarks = values == null ? Collections.emptyList() : values;
-        if (binding != null) {
-            binding.bookmarkListChip.setText(getString(
-                    R.string.feature_player_bookmark_count, bookmarks.size()));
-        }
-        if (bookmarkAdapter != null) {
-            bookmarkAdapter.submitList(bookmarks);
-        }
-        if (bookmarkDialogEmpty != null) {
-            bookmarkDialogEmpty.setVisibility(bookmarks.isEmpty() ? View.VISIBLE : View.GONE);
-        }
-    }
-
-    /** 添加当前时间点书签。 */
-    private void showAddBookmarkDialog() {
-        PlayerUiState state = viewModel.getState().getValue();
-        if (state == null || !state.hasContent()) {
-            return;
-        }
-        BookmarkDialogs.showAddBookmark(requireContext(), state.getPositionMs(), note -> {
-            viewModel.addBookmark(note);
-            if (binding != null) {
-                Snackbar.make(binding.getRoot(), R.string.feature_player_bookmark_saved,
-                        Snackbar.LENGTH_SHORT).show();
-            }
-        });
-    }
-
-    /** 打开当前剧集的书签列表。 */
-    private void showBookmarkListDialog() {
-        if (bookmarkDialog != null && bookmarkDialog.isShowing()) {
-            return;
-        }
-        DialogBookmarkListBinding dialogBinding = DialogBookmarkListBinding.inflate(
-                getLayoutInflater());
-        dialogBinding.bookmarkList.setLayoutManager(new LinearLayoutManager(requireContext()));
-        dialogBinding.bookmarkList.setAdapter(bookmarkAdapter);
-        bookmarkDialogEmpty = dialogBinding.bookmarkEmpty;
-        bookmarkDialogEmpty.setVisibility(bookmarks.isEmpty() ? View.VISIBLE : View.GONE);
-        bookmarkDialog = new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(R.string.feature_player_bookmark_list_title)
-                .setView(dialogBinding.getRoot())
-                .setNegativeButton(R.string.feature_player_bookmark_close, null)
-                .create();
-        bookmarkDialog.setOnDismissListener(dialog -> {
-            bookmarkDialog = null;
-            bookmarkDialogEmpty = null;
-        });
-        bookmarkDialog.show();
-    }
-
-    /** 关闭书签列表对话框。 */
-    private void dismissBookmarkDialog() {
-        if (bookmarkDialog != null) {
-            bookmarkDialog.dismiss();
-        }
     }
 
     /** 渲染章节列表。 */
@@ -342,6 +257,100 @@ public class PlayerFragment extends Fragment {
         }
         return getString(R.string.feature_player_sleep_timer_remaining,
                 DurationText.formatShort(state.getSleepTimerRemainingMs()));
+    }
+
+    /** 在当前播放位置添加书签。 */
+    private void showAddBookmarkDialog() {
+        PlayerUiState state = viewModel.getState().getValue();
+        if (state == null || !state.hasContent()) {
+            return;
+        }
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.VERTICAL);
+        int padding = dp(20);
+        container.setPadding(padding, padding / 2, padding, 0);
+        EditText titleInput = new EditText(requireContext());
+        titleInput.setHint(R.string.feature_player_bookmark_title);
+        EditText noteInput = new EditText(requireContext());
+        noteInput.setHint(R.string.feature_player_bookmark_note);
+        container.addView(titleInput);
+        container.addView(noteInput);
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.feature_player_add_bookmark)
+                .setView(container)
+                .setNegativeButton(R.string.feature_player_cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) ->
+                        viewModel.addBookmark(titleInput.getText().toString(),
+                                noteInput.getText().toString()))
+                .show();
+    }
+
+    /** 添加精彩片段剪藏：默认从当前位置开始，30 秒后结束，可修改。 */
+    private void showAddClipDialog() {
+        PlayerUiState state = viewModel.getState().getValue();
+        if (state == null || !state.hasContent()) {
+            return;
+        }
+        long positionMs = Math.max(0L, state.getPositionMs());
+        long startSeconds = positionMs / 1000L;
+        long endSeconds = startSeconds + 30L;
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.VERTICAL);
+        int padding = dp(20);
+        container.setPadding(padding, padding / 2, padding, 0);
+        EditText startInput = new EditText(requireContext());
+        startInput.setHint(R.string.feature_player_clip_start);
+        startInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        startInput.setText(String.valueOf(startSeconds));
+        EditText endInput = new EditText(requireContext());
+        endInput.setHint(R.string.feature_player_clip_end);
+        endInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        endInput.setText(String.valueOf(endSeconds));
+        EditText titleInput = new EditText(requireContext());
+        titleInput.setHint(R.string.feature_player_clip_title);
+        EditText noteInput = new EditText(requireContext());
+        noteInput.setHint(R.string.feature_player_clip_note);
+        container.addView(startInput);
+        container.addView(endInput);
+        container.addView(titleInput);
+        container.addView(noteInput);
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.feature_player_add_clip)
+                .setView(container)
+                .setNegativeButton(R.string.feature_player_cancel, null)
+                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                    long start = parseSeconds(startInput.getText().toString()) * 1000L;
+                    long end = parseSeconds(endInput.getText().toString()) * 1000L;
+                    viewModel.addClip(start, end, titleInput.getText().toString(),
+                            noteInput.getText().toString());
+                })
+                .show();
+    }
+
+    /** 打开当前剧集的笔记与书签页。 */
+    private void openNotesPage() {
+        PlayerUiState state = viewModel.getState().getValue();
+        long episodeId = state == null ? 0L : state.getEpisodeId();
+        AppNavigator navigator = getActivity() instanceof AppNavigator
+                ? (AppNavigator) getActivity() : null;
+        if (navigator != null && episodeId > 0L) {
+            navigator.openEpisodeNotes(episodeId);
+        }
+    }
+
+    private static long parseSeconds(String text) {
+        if (text == null) {
+            return 0L;
+        }
+        try {
+            return Long.parseLong(text.trim());
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * requireContext().getResources().getDisplayMetrics().density);
     }
 
     /** 字幕操作对话框。 */
@@ -491,8 +500,6 @@ public class PlayerFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
-        dismissBookmarkDialog();
-        bookmarkAdapter = null;
         binding = null;
         super.onDestroyView();
     }

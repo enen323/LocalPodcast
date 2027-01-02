@@ -1,5 +1,7 @@
 package com.localpodcast.core.database;
 
+import android.database.Cursor;
+
 import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
@@ -169,7 +171,7 @@ public final class Migrations {
         }
     };
 
-    /** 7 → 8：新增时间点书签表。 */
+    /** 7 → 8：新增时间点书签表（与 develop#2 书签/播放场景分支保持同一版本历史）。 */
     public static final Migration MIGRATION_7_8 = new Migration(7, 8) {
         @Override
         public void migrate(SupportSQLiteDatabase database) {
@@ -184,6 +186,137 @@ public final class Migrations {
             database.execSQL("CREATE INDEX IF NOT EXISTS"
                     + " `index_bookmarks_episode_id_position_ms`"
                     + " ON `bookmarks` (`episode_id`, `position_ms`)");
+        }
+    };
+
+    /**
+     * 8 → 9：新增笔记/标签/片段/图片/关联表，并把旧版本 v8（develop#2）的
+     * `bookmarks` 数据迁入 `episode_bookmarks`。
+     *
+     * <p>所有建表语句均使用 IF NOT EXISTS，以兼容此前已用其它 v8 schema 打开过的库。
+     */
+    public static final Migration MIGRATION_8_9 = new Migration(8, 9) {
+        @Override
+        public void migrate(SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS `episode_bookmarks` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`position_ms` INTEGER NOT NULL, "
+                    + "`title` TEXT, "
+                    + "`note` TEXT, "
+                    + "`created_at` INTEGER NOT NULL, "
+                    + "`updated_at` INTEGER NOT NULL, "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_episode_bookmarks_episode_id`"
+                    + " ON `episode_bookmarks` (`episode_id`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_episode_bookmarks_episode_id_position_ms`"
+                    + " ON `episode_bookmarks` (`episode_id`, `position_ms`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `episode_notes` ("
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`content` TEXT, "
+                    + "`updated_at` INTEGER NOT NULL, "
+                    + "PRIMARY KEY(`episode_id`), "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `tags` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`name` TEXT, "
+                    + "`color` TEXT, "
+                    + "`created_at` INTEGER NOT NULL)");
+            database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_tags_name`"
+                    + " ON `tags` (`name`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `note_tags` ("
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`tag_id` INTEGER NOT NULL, "
+                    + "PRIMARY KEY(`episode_id`, `tag_id`), "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episode_notes`(`episode_id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE, "
+                    + "FOREIGN KEY(`tag_id`) REFERENCES `tags`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_note_tags_episode_id`"
+                    + " ON `note_tags` (`episode_id`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_note_tags_tag_id`"
+                    + " ON `note_tags` (`tag_id`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `episode_tags` ("
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`tag_id` INTEGER NOT NULL, "
+                    + "PRIMARY KEY(`episode_id`, `tag_id`), "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE, "
+                    + "FOREIGN KEY(`tag_id`) REFERENCES `tags`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_episode_tags_episode_id`"
+                    + " ON `episode_tags` (`episode_id`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_episode_tags_tag_id`"
+                    + " ON `episode_tags` (`tag_id`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `clips` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`start_ms` INTEGER NOT NULL, "
+                    + "`end_ms` INTEGER NOT NULL, "
+                    + "`title` TEXT, "
+                    + "`note` TEXT, "
+                    + "`created_at` INTEGER NOT NULL, "
+                    + "`updated_at` INTEGER NOT NULL, "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_clips_episode_id`"
+                    + " ON `clips` (`episode_id`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `note_images` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`episode_id` INTEGER NOT NULL, "
+                    + "`local_path` TEXT, "
+                    + "`mime_type` TEXT, "
+                    + "`size_bytes` INTEGER NOT NULL, "
+                    + "`created_at` INTEGER NOT NULL, "
+                    + "FOREIGN KEY(`episode_id`) REFERENCES `episode_notes`(`episode_id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_note_images_episode_id`"
+                    + " ON `note_images` (`episode_id`)");
+
+            database.execSQL("CREATE TABLE IF NOT EXISTS `episode_relations` ("
+                    + "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, "
+                    + "`from_episode_id` INTEGER NOT NULL, "
+                    + "`to_episode_id` INTEGER NOT NULL, "
+                    + "`note` TEXT, "
+                    + "`created_at` INTEGER NOT NULL, "
+                    + "FOREIGN KEY(`from_episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE, "
+                    + "FOREIGN KEY(`to_episode_id`) REFERENCES `episodes`(`id`)"
+                    + " ON UPDATE NO ACTION ON DELETE CASCADE )");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_episode_relations_from_episode_id`"
+                    + " ON `episode_relations` (`from_episode_id`)");
+            database.execSQL("CREATE INDEX IF NOT EXISTS `index_episode_relations_to_episode_id`"
+                    + " ON `episode_relations` (`to_episode_id`)");
+            database.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS"
+                    + " `index_episode_relations_from_episode_id_to_episode_id`"
+                    + " ON `episode_relations` (`from_episode_id`, `to_episode_id`)");
+
+            // develop#2 的 v8 只创建了 bookmarks 表：存在时把旧书签迁入当前表，避免用户数据丢失。
+            boolean hasLegacyBookmarks = false;
+            Cursor cursor = database.query(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name='bookmarks'");
+            if (cursor != null) {
+                try {
+                    hasLegacyBookmarks = cursor.moveToFirst();
+                } finally {
+                    cursor.close();
+                }
+            }
+            if (hasLegacyBookmarks) {
+                database.execSQL("INSERT INTO `episode_bookmarks`"
+                        + " (`episode_id`, `position_ms`, `title`, `note`,"
+                        + " `created_at`, `updated_at`)"
+                        + " SELECT `episode_id`, `position_ms`, '', `note`,"
+                        + " `created_at`, `created_at` FROM `bookmarks`");
+            }
         }
     };
 

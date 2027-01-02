@@ -348,6 +348,25 @@ public class MainActivity extends AppCompatActivity implements AppNavigator {
         navigate(R.id.knowledgeCardFragment, args);
     }
 
+    @Override
+    public void openEpisodeNotes(long episodeId) {
+        Bundle args = new Bundle();
+        args.putLong(ARG_EPISODE_ID, episodeId);
+        navigate(R.id.episodeNotesFragment, args);
+    }
+
+    @Override
+    public void openTranscript(long episodeId) {
+        Bundle args = new Bundle();
+        args.putLong(ARG_EPISODE_ID, episodeId);
+        navigate(R.id.transcriptFragment, args);
+    }
+
+    @Override
+    public void openTagManagement() {
+        navigate(R.id.tagsFragment, null);
+    }
+
     private void navigate(int destinationId, Bundle args) {
         if (navController == null) {
             return;
